@@ -1,0 +1,609 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-xl-8 col-lg-10">
+
+        <!-- Page Header -->
+        <div class="mb-32px">
+            <div class="d-flex align-items-center gap-8px mb-16px">
+                <a href="{{ url_for('dashboard') }}" class="btn-back">
+                    <i class="bi bi-arrow-left"></i> Back
+                </a>
+            </div>
+            <h1 class="h-subheading mb-8px">Business Intake & Data Upload</h1>
+            <p class="t-body">Answer these 10 core questions and upload your business data. We will analyze your responses and ask dynamic follow-up questions to ensure high confidence.</p>
+
+            <!-- Demo Case Button -->
+            <a href="{{ url_for('demo') }}" class="btn btn-demo mt-16px d-inline-flex align-items-center gap-8px">
+                <i class="bi bi-play-circle-fill"></i>
+                Load Demo Case — ₹8 Cr Manufacturing
+            </a>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="intake-progress mb-32px">
+            <div class="progress-bar-track">
+                <div class="progress-bar-fill" id="progressFill" style="width: 0%"></div>
+            </div>
+            <span class="t-muted" id="progressText" style="font-size: 12px;">0 of 10 completed</span>
+        </div>
+
+        <!-- Intake Form -->
+        <form method="POST" action="{{ url_for('intake_submit') }}" id="intakeForm" enctype="multipart/form-data">
+
+            <!-- ── Section 1: Business Identity ─────────────────────────── -->
+            <div class="form-section">
+                <div class="form-section-label">
+                    <span class="section-badge">01</span> Business Identity
+                </div>
+
+                <div class="row g-16px">
+                    <!-- Q1: Business Name and Industry -->
+                    <div class="col-md-6">
+                        <div class="form-group" data-question="1">
+                            <label class="form-label" for="business_name">
+                                What is your business name? <span class="label-required">*</span>
+                            </label>
+                            <input type="text" id="business_name" name="business_name" class="form-control-custom mb-3" placeholder="e.g. Sharma Textiles" value="{{ form_data.get('business_name', '') }}" required>
+                            
+                            <label class="form-label" for="industry">
+                                What is your industry? <span class="label-required">*</span>
+                            </label>
+                            <input type="text" id="industry" name="industry" class="form-control-custom" placeholder="e.g. Manufacturing, Retail" value="{{ form_data.get('industry', '') }}" required>
+                        </div>
+                    </div>
+
+                    <!-- Q2: Products / Services -->
+                    <div class="col-md-6">
+                        <div class="form-group" data-question="2">
+                            <label class="form-label" for="products_services">
+                                What are your main products or services? <span class="label-required">*</span>
+                            </label>
+                            <textarea id="products_services" name="products_services" class="form-control-custom h-100" rows="4" placeholder="Briefly describe what you sell..." required>{{ form_data.get('products_services', '') }}</textarea>
+                        </div>
+                    </div>
+
+                    <!-- Q3: Ideal Customer -->
+                    <div class="col-12">
+                        <div class="form-group" data-question="3">
+                            <label class="form-label" for="ideal_customer">
+                                Who is your ideal customer? <span class="label-required">*</span>
+                            </label>
+                            <p class="form-hint">Describe their industry, size, demographic, or main pain point.</p>
+                            <textarea id="ideal_customer" name="ideal_customer" class="form-control-custom" rows="2" placeholder="e.g. Mid-sized restaurants looking to reduce food waste..." required>{{ form_data.get('ideal_customer', '') }}</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Section 2: Business Performance ─────────────────────────── -->
+            <div class="form-section">
+                <div class="form-section-label">
+                    <span class="section-badge">02</span> Business Performance
+                </div>
+
+                <div class="row g-16px">
+                    <!-- Revenue Range -->
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="form-label">Annual Revenue Range <span class="label-required">*</span></label>
+                            <div class="radio-group vertical">
+                                {% set ranges = ["Below ₹5 Cr", "₹5 Cr – ₹10 Cr", "₹10 Cr – ₹25 Cr", "₹25 Cr – ₹50 Cr", "Above ₹50 Cr"] %}
+                                {% for r in ranges %}
+                                <label class="radio-card {% if form_data.get('revenue_range') == r %}selected{% endif %}">
+                                    <input type="radio" name="revenue_range" value="{{ r }}" {% if form_data.get('revenue_range') == r %}checked{% endif %} required>
+                                    <span>{{ r }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Q4: Revenue Status -->
+                    <div class="col-md-6">
+                        <div class="form-group" data-question="4">
+                            <label class="form-label">
+                                Is your revenue currently growing, stable, or declining? <span class="label-required">*</span>
+                            </label>
+                            <div class="radio-group vertical mt-2">
+                                {% for status, icon, color in [("Growing", "bi-arrow-up-right", "success"), ("Stable", "bi-dash-lg", "warning"), ("Declining", "bi-arrow-down-right", "danger")] %}
+                                <label class="radio-card status-card status-{{ color }} {% if form_data.get('revenue_status') == status %}selected{% endif %}">
+                                    <input type="radio" name="revenue_status" value="{{ status }}" {% if form_data.get('revenue_status') == status %}checked{% endif %} required>
+                                    <i class="bi {{ icon }}"></i>
+                                    <span>{{ status }}</span>
+                                </label>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Section 3: Current Challenges ─────────────────────────── -->
+            <div class="form-section">
+                <div class="form-section-label">
+                    <span class="section-badge">03</span> Current Challenges
+                </div>
+
+                <!-- Q5: Biggest Problem -->
+                <div class="form-group mb-24px" data-question="5">
+                    <label class="form-label">What is your biggest business challenge right now? <span class="label-required">*</span></label>
+                    <div class="radio-group">
+                        {% for problem, icon in [("Sales / Revenue", "bi-graph-up"), ("Costs / Margins", "bi-cash-stack"), ("Team / Execution", "bi-people"), ("Competition", "bi-shop"), ("Operations / Process", "bi-gear"), ("Decision Confusion", "bi-question-circle")] %}
+                        <label class="radio-card problem-card {% if form_data.get('biggest_problem') == problem %}selected{% endif %}">
+                            <input type="radio" name="biggest_problem" value="{{ problem }}" {% if form_data.get('biggest_problem') == problem %}checked{% endif %} required>
+                            <i class="bi {{ icon }}"></i>
+                            <span>{{ problem }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Q6: Customer Acquisition -->
+                <div class="form-group mb-24px" data-question="6">
+                    <label class="form-label">How do you currently acquire customers? <span class="label-required">*</span></label>
+                    <p class="form-hint">Select all that apply.</p>
+                    <div class="checkbox-group mb-2">
+                        {% set ca_methods = ["Referrals / Word of Mouth", "Cold Outreach (Email/Call)", "Paid Ads (Google/Meta)", "SEO / Content", "Trade Shows / Events", "Partnerships"] %}
+                        {% set selected_ca = form_data.get('customer_acquisition', '') %}
+                        {% for method in ca_methods %}
+                        <label class="checkbox-card {% if method in selected_ca %}selected{% endif %}">
+                            <input type="checkbox" name="customer_acquisition" value="{{ method }}" {% if method in selected_ca %}checked{% endif %}>
+                            <span>{{ method }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    <input type="text" name="customer_acquisition_text" class="form-control-custom mt-2" placeholder="Other methods..." value="{{ form_data.get('customer_acquisition_text', '') }}">
+                </div>
+
+                <!-- Q7: Recent Change -->
+                <div class="form-group mb-24px" data-question="7">
+                    <label class="form-label" for="recent_change">What has changed in your business over the last 3–6 months? <span class="label-required">*</span></label>
+                    <textarea id="recent_change" name="recent_change" class="form-control-custom" rows="2" placeholder="e.g. Lost a major client, hired a new sales head, material costs went up..." required>{{ form_data.get('recent_change', '') }}</textarea>
+                </div>
+                
+                <!-- Q8: Decision Needed -->
+                <div class="form-group mb-24px" data-question="8">
+                    <label class="form-label" for="decision_needed">What decision do you need to make this week? <span class="label-required">*</span></label>
+                    <textarea id="decision_needed" name="decision_needed" class="form-control-custom" rows="2" placeholder="e.g. Whether to cut prices, fire an underperforming manager, or invest in ads..." required>{{ form_data.get('decision_needed', '') }}</textarea>
+                </div>
+            </div>
+
+            <!-- ── Section 4: Data & Outcomes ────────────────────────────── -->
+            <div class="form-section">
+                <div class="form-section-label">
+                    <span class="section-badge">04</span> Data & Outcomes
+                </div>
+
+                <!-- Q9: Success Outcome -->
+                <div class="form-group mb-24px" data-question="9">
+                    <label class="form-label" for="success_outcome">What outcome would make this business analysis successful for you? <span class="label-required">*</span></label>
+                    <textarea id="success_outcome" name="success_outcome" class="form-control-custom" rows="2" placeholder="e.g. A clear step-by-step plan to recover our lost margin..." required>{{ form_data.get('success_outcome', '') }}</textarea>
+                </div>
+
+                <!-- Q10: Data Upload -->
+                <div class="form-group mb-16px" data-question="10">
+                    <label class="form-label">What business data or documents can you upload today?</label>
+                    <p class="form-hint">Select what you have available. The more data you provide, the more accurate the analysis.</p>
+                    <div class="checkbox-group mb-3">
+                        {% for item in ["Sales / Revenue Data", "Expense / P&L Data", "Customer / Lead Data", "None (I will answer manually)"] %}
+                        <label class="checkbox-card {% if item in form_data.get('available_data', []) %}selected{% endif %}">
+                            <input type="checkbox" name="available_data" value="{{ item }}" {% if item in form_data.get('available_data', []) %}checked{% endif %}>
+                            <span>{{ item }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+
+                    <!-- File Upload Zone -->
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <label class="form-label mb-0">Upload Business Data</label>
+                        <a href="{{ url_for('static', filename='files/company_data_template.xlsx') }}" download class="btn btn-sm btn-outline-primary" style="font-size: 11px;">
+                            <i class="bi bi-download"></i> Download Sample Excel
+                        </a>
+                    </div>
+                    <div class="upload-zone" id="uploadZone">
+                        <div class="upload-icon"><i class="bi bi-cloud-arrow-up"></i></div>
+                        <div class="upload-text">Drag and drop your company data here</div>
+                        <div class="upload-subtext">Supports .xlsx, .csv (Max 16MB)</div>
+                        <input type="file" id="company_file" name="company_file" accept=".xlsx,.xls,.csv" style="display: none;">
+                        <button type="button" class="btn btn-outline btn-sm mt-3" onclick="document.getElementById('company_file').click()">Browse Files</button>
+                        
+                        <div id="fileInfo" class="file-info d-none mt-3">
+                            <i class="bi bi-file-earmark-excel text-success me-2"></i>
+                            <span id="fileName">filename.xlsx</span>
+                            <button type="button" class="btn-close ms-2" style="font-size: 10px;" id="removeFile"></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Submit -->
+            <div class="d-flex justify-content-between align-items-center mt-32px pb-32px">
+                <a href="{{ url_for('dashboard') }}" class="btn btn-outline d-flex align-items-center gap-8px">
+                    <i class="bi bi-arrow-left"></i> Cancel
+                </a>
+                <button type="submit" class="btn btn-primary btn-lg d-flex align-items-center gap-8px" id="submitBtn">
+                    Continue to Diagnosis
+                    <i class="bi bi-arrow-right"></i>
+                </button>
+            </div>
+
+        </form>
+    </div>
+</div>
+
+<style>
+/* ── Intake-specific styles ─────────────────────────── */
+
+.btn-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    padding: 4px 10px;
+    border-radius: var(--border-radius-sm);
+    border: 1px solid var(--border-color);
+    background: transparent;
+    transition: all 0.2s;
+}
+.btn-back:hover { color: var(--text-primary); background: var(--card-color); }
+
+.btn-demo {
+    background: linear-gradient(135deg, rgba(37,99,235,0.15), rgba(37,99,235,0.05));
+    color: var(--primary-color);
+    border: 1px solid rgba(37,99,235,0.3);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 8px 16px;
+    border-radius: var(--border-radius-md);
+    transition: all 0.2s;
+}
+.btn-demo:hover {
+    background: rgba(37,99,235,0.2);
+    color: var(--primary-color);
+    border-color: rgba(37,99,235,0.5);
+    transform: translateY(-1px);
+}
+
+/* Progress bar */
+.intake-progress {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.progress-bar-track {
+    flex: 1;
+    height: 4px;
+    background: var(--border-color);
+    border-radius: 2px;
+    overflow: hidden;
+}
+.progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--primary-color), #7c3aed);
+    border-radius: 2px;
+    transition: width 0.4s ease;
+}
+
+/* Form sections */
+.form-section {
+    background: var(--card-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-lg);
+    padding: var(--space-3);
+    margin-bottom: var(--space-3);
+}
+.form-section-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: var(--space-3);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.section-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    background: var(--primary-color);
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 50%;
+}
+
+/* Form elements */
+.form-group { margin-bottom: 0; }
+.form-label {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+}
+.label-required { color: var(--danger-color); margin-left: 2px; }
+.form-hint {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    margin-top: -2px;
+}
+
+.form-control-custom {
+    width: 100%;
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-md);
+    color: var(--text-primary);
+    font-family: var(--font-family);
+    font-size: 14px;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    resize: vertical;
+}
+.form-control-custom:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(37,99,235,0.15);
+}
+.form-control-custom::placeholder { color: var(--text-muted); }
+
+/* Radio groups */
+.radio-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.radio-group.vertical { flex-direction: column; }
+
+.radio-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-md);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+}
+.radio-card input[type="radio"] { display: none; }
+.radio-card:hover {
+    border-color: var(--primary-color);
+    color: var(--text-primary);
+}
+.radio-card.selected {
+    border-color: var(--primary-color);
+    background: rgba(37,99,235,0.1);
+    color: var(--text-primary);
+}
+.radio-card i { font-size: 16px; }
+
+/* Problem cards */
+.problem-card {
+    flex-direction: column;
+    padding: 14px 16px;
+    min-width: 80px;
+    text-align: center;
+    gap: 6px;
+}
+.problem-card i { font-size: 20px; }
+
+/* Status cards */
+.status-card { width: 100%; justify-content: flex-start; }
+.status-success.selected { border-color: var(--success-color); background: rgba(16,185,129,0.1); color: var(--success-color); }
+.status-warning.selected { border-color: var(--warning-color); background: rgba(245,158,11,0.1); color: var(--warning-color); }
+.status-danger.selected  { border-color: var(--danger-color); background: rgba(239,68,68,0.1); color: var(--danger-color); }
+
+/* Checkbox group */
+.checkbox-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.checkbox-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-md);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+}
+.checkbox-card input[type="checkbox"] { display: none; }
+.checkbox-card:hover { border-color: var(--primary-color); color: var(--text-primary); }
+.checkbox-card.selected {
+    border-color: var(--primary-color);
+    background: rgba(37,99,235,0.1);
+    color: var(--text-primary);
+}
+
+/* Upload Zone */
+.upload-zone {
+    border: 2px dashed var(--border-color);
+    border-radius: var(--border-radius-lg);
+    padding: 32px 16px;
+    text-align: center;
+    background: rgba(255,255,255,0.02);
+    transition: all 0.3s ease;
+}
+.upload-zone.dragover {
+    background: rgba(37,99,235,0.05);
+    border-color: var(--primary-color);
+}
+.upload-icon {
+    font-size: 32px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+}
+.upload-zone.dragover .upload-icon { color: var(--primary-color); }
+.upload-text {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+.upload-subtext {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 4px;
+}
+.file-info {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 12px;
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-md);
+    font-size: 13px;
+}
+
+.btn-lg {
+    padding: 12px 24px;
+    font-size: 15px;
+}
+</style>
+
+<script>
+// ── Track form progress ──────────────────────────────────
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('intakeForm');
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+
+    function updateProgress() {
+        const questions = form.querySelectorAll('[data-question]');
+        let answered = 0;
+        questions.forEach(q => {
+            const qNum = q.dataset.question;
+            const inputs = q.querySelectorAll('input, textarea, select');
+            let isAnswered = false;
+            inputs.forEach(input => {
+                if (input.type === 'radio' && input.checked) isAnswered = true;
+                if (input.type === 'checkbox' && input.checked) isAnswered = true;
+                if ((input.type === 'text' || input.tagName === 'TEXTAREA') && input.value.trim().length > 0) isAnswered = true;
+                if (input.type === 'file' && input.files.length > 0) isAnswered = true;
+            });
+            // If Q10 check checkboxes OR file
+            if (qNum === "10" && (isAnswered || document.getElementById('company_file').files.length > 0)) {
+                isAnswered = true;
+            }
+            if (isAnswered) answered++;
+        });
+        const pct = Math.round((answered / 10) * 100);
+        progressFill.style.width = pct + '%';
+        progressText.textContent = answered + ' of 10 completed';
+    }
+
+    form.addEventListener('input', updateProgress);
+    form.addEventListener('change', updateProgress);
+    updateProgress();
+
+    // ── Toggle radio card selection ──────────────────────
+    document.querySelectorAll('.radio-card').forEach(card => {
+        card.addEventListener('click', function() {
+            const radio = this.querySelector('input[type="radio"]');
+            const name = radio.name;
+            document.querySelectorAll(`input[name="${name}"]`).forEach(r => {
+                r.closest('.radio-card').classList.remove('selected');
+            });
+            radio.checked = true;
+            this.classList.add('selected');
+            updateProgress();
+        });
+    });
+
+    // ── Toggle checkbox card selection ───────────────────
+    document.querySelectorAll('.checkbox-card').forEach(card => {
+        card.addEventListener('click', function(e) {
+            // Prevent double firing if clicking directly on the input
+            if (e.target.tagName !== 'INPUT') {
+                const cb = this.querySelector('input[type="checkbox"]');
+                cb.checked = !cb.checked;
+            }
+            const cb = this.querySelector('input[type="checkbox"]');
+            this.classList.toggle('selected', cb.checked);
+            updateProgress();
+        });
+    });
+
+    // ── Drag and Drop File Upload ────────────────────────
+    const uploadZone = document.getElementById('uploadZone');
+    const fileInput = document.getElementById('company_file');
+    const fileInfo = document.getElementById('fileInfo');
+    const fileName = document.getElementById('fileName');
+    const removeFileBtn = document.getElementById('removeFile');
+
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        uploadZone.addEventListener(eventName, preventDefaults, false);
+    });
+
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+        uploadZone.addEventListener(eventName, () => uploadZone.classList.add('dragover'), false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+        uploadZone.addEventListener(eventName, () => uploadZone.classList.remove('dragover'), false);
+    });
+
+    uploadZone.addEventListener('drop', handleDrop, false);
+
+    function handleDrop(e) {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files.length > 0) {
+            fileInput.files = files;
+            updateFileInfo();
+        }
+    }
+
+    fileInput.addEventListener('change', updateFileInfo);
+
+    function updateFileInfo() {
+        if (fileInput.files.length > 0) {
+            fileName.textContent = fileInput.files[0].name;
+            fileInfo.classList.remove('d-none');
+            updateProgress();
+        } else {
+            fileInfo.classList.add('d-none');
+        }
+    }
+
+    removeFileBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fileInput.value = '';
+        updateFileInfo();
+        updateProgress();
+    });
+
+    // Submit button loading state
+    form.addEventListener('submit', function() {
+        const btn = document.getElementById('submitBtn');
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Processing...';
+        btn.disabled = true;
+    });
+});
+</script>
+{% endblock %}

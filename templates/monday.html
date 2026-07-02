@@ -1,0 +1,314 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex flex-column gap-24px">
+
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-16px">
+        <div>
+            <div class="d-flex align-items-center gap-8px mb-8px">
+                <span class="badge-status badge-success">
+                    <i class="bi bi-calendar-check-fill"></i> Monday Action Plan Ready
+                </span>
+            </div>
+            <h1 class="h-subheading mb-4px">Your Monday Action Plan</h1>
+            <p class="t-body">
+                {{ form_data.business_name }} · Top Priority: <strong style="color: var(--text-primary);">{{ results.top_area }}</strong>
+            </p>
+        </div>
+        <div class="d-flex gap-8px flex-wrap">
+            <a href="{{ url_for('diagnosis') }}" class="btn btn-outline d-flex align-items-center gap-8px">
+                <i class="bi bi-arrow-left"></i> Back to Diagnosis
+            </a>
+            <a href="{{ url_for('report') }}" class="btn btn-primary d-flex align-items-center gap-8px">
+                <i class="bi bi-file-earmark-arrow-down"></i> Download Report
+            </a>
+        </div>
+    </div>
+
+    <!-- ── Decision Banner ────────────────────────────────────────────── -->
+    <div class="decision-banner">
+        <div class="decision-banner-inner">
+            <div class="decision-label">This Week's Decision</div>
+            <h2 class="decision-headline">
+                Focus on <span class="highlight-text">{{ results.top_area }}</span> first.
+                Everything else waits.
+            </h2>
+            <p class="decision-sub">
+                Your PRICE analysis shows <strong>{{ results.top_area }}</strong> has the highest combined impact, urgency,
+                and risk if ignored. Splitting focus across multiple areas will make progress on none.
+                This is your one priority for Monday.
+            </p>
+        </div>
+    </div>
+
+    <!-- ── Monday Morning Actions ─────────────────────────────────────── -->
+    <div class="b2b-card">
+        <div class="d-flex justify-content-between align-items-center mb-24px">
+            <div>
+                <div class="h-subheading" style="font-size: 18px;">Monday Morning Actions</div>
+                <div class="t-muted" style="font-size: 12px; margin-top: 4px;">
+                    Do these before anything else on Monday. In this order.
+                </div>
+            </div>
+            <span class="badge-status badge-critical">
+                <i class="bi bi-alarm-fill"></i> Start Monday
+            </span>
+        </div>
+
+        <div class="action-list">
+            {% for i, action in enumerate(results.monday_plan) %}
+            <div class="action-item">
+                <div class="action-number">{{ i + 1 }}</div>
+                <div class="action-content">
+                    <div class="action-task">{{ action.task }}</div>
+                    <div class="action-meta">
+                        <span class="action-time"><i class="bi bi-clock"></i> {{ action.time }}</span>
+                        <span class="action-owner"><i class="bi bi-person"></i> {{ action.owner }}</span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- ── 7-Day Checklist ─────────────────────────────────────────────── -->
+    <div class="b2b-card">
+        <div class="h-subheading mb-24px" style="font-size: 18px;">7-Day Execution Checklist</div>
+        <div class="week-grid">
+            {% for item in results.day7_checklist %}
+            <div class="week-item week-{{ loop.index }}">
+                <div class="week-day">{{ item.day }}</div>
+                <div class="week-task">{{ item.task }}</div>
+                <span class="week-area-badge">{{ item.area }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- ── 30-Day Roadmap ─────────────────────────────────────────────── -->
+    <div class="b2b-card">
+        <div class="d-flex justify-content-between align-items-center mb-24px">
+            <div class="h-subheading" style="font-size: 18px;">30-Day Roadmap</div>
+            <span class="t-muted" style="font-size: 12px;">Based on {{ results.top_area }} priority</span>
+        </div>
+        <div class="roadmap-timeline">
+            {% for milestone in results.day30_roadmap %}
+            <div class="roadmap-item">
+                <div class="roadmap-marker {{ 'active' if loop.first }}"></div>
+                <div class="roadmap-content">
+                    <div class="roadmap-week">{{ milestone.week }}</div>
+                    <div class="roadmap-goal">{{ milestone.goal }}</div>
+                </div>
+            </div>
+            {% if not loop.last %}
+            <div class="roadmap-connector"></div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- ── What NOT To Do ─────────────────────────────────────────────── -->
+    <div class="b2b-card">
+        <div class="d-flex align-items-center gap-8px mb-24px">
+            <i class="bi bi-slash-circle-fill" style="color: var(--danger-color); font-size: 20px;"></i>
+            <div class="h-subheading" style="font-size: 18px;">What NOT To Do This Week</div>
+        </div>
+        <div class="row g-8px">
+            {% for item in results.what_not_todo %}
+            <div class="col-md-6">
+                <div class="dont-item">{{ item }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- ── Next Steps Nav ─────────────────────────────────────────────── -->
+    <div class="d-flex justify-content-between align-items-center pb-32px flex-wrap gap-16px">
+        <a href="{{ url_for('diagnosis') }}" class="btn btn-outline d-flex align-items-center gap-8px">
+            <i class="bi bi-arrow-left"></i> View Full Diagnosis
+        </a>
+        <a href="{{ url_for('report') }}" class="btn btn-primary btn-lg d-flex align-items-center gap-8px">
+            <i class="bi bi-file-earmark-arrow-down-fill"></i>
+            Download Full Report
+            <i class="bi bi-arrow-right"></i>
+        </a>
+    </div>
+
+</div>
+
+<style>
+/* ── Monday Plan Page Styles ──────────────────────────────── */
+
+/* Decision banner */
+.decision-banner {
+    background: linear-gradient(135deg, rgba(37,99,235,0.15) 0%, rgba(124,58,237,0.1) 100%);
+    border: 1px solid rgba(37,99,235,0.3);
+    border-radius: var(--border-radius-lg);
+    padding: var(--space-4);
+}
+.decision-banner-inner { max-width: 720px; }
+.decision-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--primary-color);
+    margin-bottom: 12px;
+}
+.decision-headline {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.3;
+    margin-bottom: 12px;
+}
+.highlight-text {
+    color: var(--primary-color);
+    background: rgba(37,99,235,0.15);
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+.decision-sub {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.7;
+    margin: 0;
+}
+
+/* Action list */
+.action-list { display: flex; flex-direction: column; gap: 0; }
+.action-item {
+    display: flex;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid rgba(51,65,85,0.5);
+    align-items: flex-start;
+}
+.action-item:last-child { border-bottom: none; }
+.action-number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    background: var(--primary-color);
+    color: white;
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+.action-content { flex: 1; }
+.action-task {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+    line-height: 1.5;
+    margin-bottom: 6px;
+}
+.action-meta { display: flex; gap: 16px; flex-wrap: wrap; }
+.action-time, .action-owner {
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* 7-day grid */
+.week-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: var(--space-2);
+}
+.week-item {
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-md);
+    padding: var(--space-2);
+    border-left: 3px solid var(--primary-color);
+}
+.week-item.week-2 { border-left-color: var(--warning-color); }
+.week-item.week-3 { border-left-color: var(--success-color); }
+.week-item.week-4 { border-left-color: var(--danger-color); }
+.week-day {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+}
+.week-task {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+    line-height: 1.5;
+    margin-bottom: 8px;
+}
+.week-area-badge {
+    font-size: 11px;
+    background: rgba(37,99,235,0.15);
+    color: var(--primary-color);
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 500;
+}
+
+/* 30-day roadmap */
+.roadmap-timeline { display: flex; flex-direction: column; }
+.roadmap-item {
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-start;
+}
+.roadmap-marker {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid var(--border-color);
+    background: var(--surface-color);
+    flex-shrink: 0;
+    margin-top: 3px;
+}
+.roadmap-marker.active {
+    border-color: var(--primary-color);
+    background: var(--primary-color);
+    box-shadow: 0 0 0 4px rgba(37,99,235,0.2);
+}
+.roadmap-connector {
+    width: 2px;
+    height: 28px;
+    background: var(--border-color);
+    margin-left: 5px;
+}
+.roadmap-content { padding-bottom: 8px; }
+.roadmap-week {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+.roadmap-goal {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+    line-height: 1.5;
+}
+
+/* Don't-do items */
+.dont-item {
+    background: rgba(239,68,68,0.05);
+    border: 1px solid rgba(239,68,68,0.15);
+    border-radius: var(--border-radius-md);
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+</style>
+{% endblock %}

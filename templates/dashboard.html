@@ -1,0 +1,443 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+{% if results %}
+{# ─── RESULTS DASHBOARD ────────────────────────────────────────────────── #}
+<div class="d-flex flex-column gap-24px">
+
+    <!-- Row 1: Health + Top Priority -->
+    <div class="row g-24px">
+        <!-- Business Health -->
+        <div class="col-lg-5">
+            <div class="b2b-card">
+                <div class="h-subheading mb-24px" style="font-size: 18px;">Business Health</div>
+                <div class="d-flex align-items-center gap-32px mb-32px">
+                    <div class="health-ring-container">
+                        <div class="health-ring" style="background: conic-gradient(
+                            {% if results.confidence >= 75 %}var(--success-color){% elif results.confidence >= 50 %}var(--warning-color){% else %}var(--danger-color){% endif %}
+                            {{ results.confidence }}%, var(--border-color) 0)">
+                            <div class="health-ring-inner">
+                                <span class="health-value">{{ results.confidence }}%</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="t-small mb-16px">Diagnosis Confidence</div>
+                        <span class="badge-status {% if results.confidence >= 75 %}badge-success{% elif results.confidence >= 50 %}badge-warning{% else %}badge-critical{% endif %}">
+                            <i class="bi bi-{% if results.confidence >= 75 %}check-circle-fill{% elif results.confidence >= 50 %}exclamation-triangle-fill{% else %}x-octagon-fill{% endif %}"></i>
+                            {% if results.confidence >= 75 %}High Confidence{% elif results.confidence >= 50 %}Needs Attention{% else %}Low Data{% endif %}
+                        </span>
+                    </div>
+                </div>
+                <div class="border-top pt-16px" style="border-color: var(--border-color) !important;">
+                    <div class="t-small mb-16px" style="font-weight: 500; color: var(--text-primary);">Business Summary</div>
+                    <div class="row g-16px">
+                        <div class="col-6">
+                            <div class="t-muted" style="font-size: 12px;">Business</div>
+                            <div class="t-small" style="color: var(--text-primary); font-weight: 500;">{{ form_data.business_name }}</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="t-muted" style="font-size: 12px;">Industry</div>
+                            <div class="t-small" style="color: var(--text-primary); font-weight: 500;">{{ form_data.industry }}</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="t-muted" style="font-size: 12px;">Revenue</div>
+                            <div class="t-small" style="color: var(--text-primary); font-weight: 500;">{{ form_data.revenue_range }}</div>
+                        </div>
+                        <div class="col-6">
+                            <div class="t-muted" style="font-size: 12px;">Revenue Trend</div>
+                            <div class="t-small" style="
+                                font-weight: 500;
+                                color: {% if form_data.revenue_status == 'Growing' %}var(--success-color){% elif form_data.revenue_status == 'Flat' %}var(--warning-color){% else %}var(--danger-color){% endif %};">
+                                {{ form_data.revenue_status }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Priority -->
+        <div class="col-lg-7">
+            <div class="b2b-card">
+                <div class="d-flex justify-content-between align-items-start mb-24px">
+                    <div class="h-subheading" style="font-size: 18px;">Top Priority</div>
+                    <span class="badge-status badge-critical">
+                        <i class="bi bi-x-octagon-fill"></i>
+                        {% if results.ranked[0][1].priority_score >= 14 %}Critical{% else %}High{% endif %}
+                    </span>
+                </div>
+                <h2 class="h-heading" style="font-size: 28px; margin-bottom: 24px; color: var(--text-primary);">
+                    Fix {{ results.top_area }} First
+                </h2>
+                <div class="row g-24px mb-24px">
+                    <div class="col-sm-6">
+                        <div class="p-3 rounded" style="background: var(--surface-color); border: 1px solid var(--border-color);">
+                            <div class="t-small mb-8px">PRICE Score</div>
+                            <div class="d-flex align-items-end gap-8px">
+                                <span class="key-value mb-0" style="color: var(--danger-color);">{{ results.ranked[0][1].priority_score }}</span>
+                                <span class="t-muted pb-1">/ 20</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="p-3 rounded" style="background: var(--surface-color); border: 1px solid var(--border-color);">
+                            <div class="t-small mb-8px">Confidence</div>
+                            <div class="d-flex align-items-end gap-8px">
+                                <span class="key-value mb-0" style="color: var(--primary-color);">{{ results.confidence }}</span>
+                                <span class="t-muted pb-1">%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-auto pt-16px border-top" style="border-color: var(--border-color) !important;">
+                    <a href="{{ url_for('diagnosis') }}" class="btn btn-outline d-inline-flex align-items-center gap-8px">
+                        View Full Diagnosis <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 2: KPI Cards -->
+    <div class="row g-24px">
+        {% set kpi_areas = results.ranked[:4] %}
+        {% for area, s in kpi_areas %}
+        <div class="col-md-3 col-sm-6">
+            <div class="b2b-card" style="padding: var(--space-2);">
+                <div class="card-header-sm">{{ area }}</div>
+                <div class="key-value" style="font-size: 22px; color:
+                    {% if s.color == 'danger' %}var(--danger-color){% elif s.color == 'warning' %}var(--warning-color){% else %}var(--success-color){% endif %};">
+                    {{ s.priority_score }}/20
+                </div>
+                <div class="t-small d-flex align-items-center gap-1" style="color:
+                    {% if s.color == 'danger' %}var(--danger-color){% elif s.color == 'warning' %}var(--warning-color){% else %}var(--success-color){% endif %};">
+                    <i class="bi bi-{% if s.color == 'danger' %}arrow-up-right{% elif s.color == 'warning' %}dash{% else %}check-circle{% endif %}"></i>
+                    {% if s.priority_score >= 14 %}Critical{% elif s.priority_score >= 10 %}High{% elif s.priority_score >= 6 %}Medium{% else %}Low{% endif %} Priority
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Row 3: Decision Intelligence (RCTMD) -->
+    <div>
+        <div class="h-subheading mb-16px" style="font-size: 18px;">Decision Intelligence</div>
+        <div class="row g-16px">
+            {% for area, s in results.ranked %}
+            <div class="col-xl col-md-4 col-sm-6">
+                <div class="b2b-card" style="padding: var(--space-2);">
+                    <div class="d-flex justify-content-between align-items-start mb-16px">
+                        <div class="t-small" style="color: var(--text-primary); font-weight: 500;">
+                            <i class="bi {{ s.icon }} me-1" style="color: var(--text-secondary);"></i> {{ area }}
+                        </div>
+                        <div style="width: 8px; height: 8px; border-radius: 50%;
+                            background-color: {% if s.color == 'danger' %}var(--danger-color){% elif s.color == 'warning' %}var(--warning-color){% else %}var(--success-color){% endif %};"></div>
+                    </div>
+                    <div class="t-body mb-8px" style="font-size: 13px;">{{ s.diagnosis[:80] }}...</div>
+                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                        <span class="t-muted" style="font-size: 12px;">Score: {{ s.priority_score }}/20</span>
+                        <span class="badge-status badge-{% if s.color == 'danger' %}critical{% elif s.color == 'warning' %}warning{% else %}success{% endif %}" style="font-size: 10px;">
+                            {% if s.priority_score >= 14 %}Critical{% elif s.priority_score >= 10 %}High{% elif s.priority_score >= 6 %}Medium{% else %}Low{% endif %}
+                        </span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Row 4: Monday Action Preview -->
+    <div class="row g-24px">
+        <div class="col-12">
+            <div class="b2b-card">
+                <div class="d-flex justify-content-between align-items-center mb-16px">
+                    <div class="h-subheading" style="font-size: 18px;">Monday Action Preview</div>
+                    <a href="{{ url_for('monday') }}" class="btn btn-primary">Open Monday Plan</a>
+                </div>
+                <ul class="checklist">
+                    {% for action in results.monday_plan[:4] %}
+                    <li class="checklist-item">
+                        <i class="bi bi-check-circle-fill check-icon"></i>
+                        <span class="checklist-text">{{ action.task }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 5: Workflow -->
+    <div>
+        <div class="h-subheading mb-16px" style="font-size: 18px;">Business Workflow</div>
+        <div class="workflow-timeline">
+            <div class="timeline-step completed">Founder Intake</div>
+            <i class="bi bi-arrow-right timeline-arrow"></i>
+            <div class="timeline-step active">Decision Intelligence</div>
+            <i class="bi bi-arrow-right timeline-arrow"></i>
+            <div class="timeline-step active">RCTMD Analysis</div>
+            <i class="bi bi-arrow-right timeline-arrow"></i>
+            <div class="timeline-step active">PRICE Prioritization</div>
+            <i class="bi bi-arrow-right timeline-arrow"></i>
+            <div class="timeline-step">Monday Action Plan</div>
+            <i class="bi bi-arrow-right timeline-arrow"></i>
+            <div class="timeline-step">Report</div>
+        </div>
+    </div>
+
+</div>
+
+{% else %}
+{# ─── EMPTY STATE — No diagnosis yet ─────────────────────────────────── #}
+<div class="d-flex flex-column gap-24px">
+
+    <!-- Hero Section -->
+    <div class="hero-section">
+        <div class="hero-badge">AI-Powered Business Diagnosis</div>
+        <h1 class="hero-title">Turn Business Confusion Into a<br>Clear Monday Action Plan</h1>
+        <p class="hero-sub">
+            Answer 10 questions about your business. Get a structured RCTMD diagnosis,
+            PRICE priority scoring, and a specific Monday morning action plan.
+            Built for ₹5 Cr – ₹50 Cr Indian SME founders.
+        </p>
+        <div class="hero-actions">
+            <a href="{{ url_for('intake') }}" class="btn btn-primary btn-lg d-flex align-items-center gap-8px">
+                <i class="bi bi-play-fill"></i> Start Diagnosis — Free
+            </a>
+            <a href="{{ url_for('demo') }}" class="btn btn-outline btn-lg d-flex align-items-center gap-8px">
+                <i class="bi bi-eye"></i> See Demo (₹8 Cr Case)
+            </a>
+        </div>
+    </div>
+
+    <!-- How it works -->
+    <div>
+        <div class="h-subheading mb-24px" style="font-size: 18px; text-align: center;">How Monday Clarity AI Works</div>
+        <div class="row g-16px">
+            {% for step, icon, desc in [
+                ("Founder Intake", "bi-clipboard-check", "Answer 10 focused questions about your business situation. Takes 3 minutes."),
+                ("RCTMD Diagnosis", "bi-cpu", "AI analyses Revenue, Cost, Team, Market, and Decision Clarity simultaneously."),
+                ("PRICE Scoring", "bi-bar-chart-steps", "Each area is scored on Profit Impact, Risk, Immediacy, Confidence, and Effort."),
+                ("Monday Action Plan", "bi-calendar-check", "Get specific, prioritised actions to execute this Monday morning."),
+                ("30-Day Roadmap", "bi-map", "A practical week-by-week plan to resolve the top priority area."),
+                ("Downloadable Report", "bi-file-earmark-arrow-down", "Print or save a full PDF report to share with your team."),
+            ] %}
+            <div class="col-md-4 col-sm-6">
+                <div class="b2b-card text-center">
+                    <div class="feature-icon"><i class="bi {{ icon }}"></i></div>
+                    <div style="font-size: 15px; font-weight: 600; color: var(--text-primary); margin-bottom: 8px;">{{ step }}</div>
+                    <p class="t-small" style="font-size: 13px;">{{ desc }}</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- RCTMD + PRICE frameworks -->
+    <div class="row g-24px">
+        <div class="col-md-6">
+            <div class="b2b-card h-100">
+                <div class="framework-badge">RCTMD Framework</div>
+                <div class="h-subheading mb-16px" style="font-size: 18px;">Diagnose All 5 Business Dimensions</div>
+                {% for letter, area, desc in [
+                    ("R", "Revenue", "Is growth stuck due to leads, conversion, pricing, or offer?"),
+                    ("C", "Cost", "Are expenses rising without clear return on investment?"),
+                    ("T", "Team", "Is the team tired due to unclear roles or execution gaps?"),
+                    ("M", "Market", "Is competitor threat from pricing, packaging, or speed?"),
+                    ("D", "Decision", "What decision must the founder make first?"),
+                ] %}
+                <div class="framework-item">
+                    <span class="framework-letter">{{ letter }}</span>
+                    <div>
+                        <div style="font-size: 13px; font-weight: 600; color: var(--text-primary);">{{ area }}</div>
+                        <div style="font-size: 12px; color: var(--text-muted);">{{ desc }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="b2b-card h-100">
+                <div class="framework-badge price-badge">PRICE Framework</div>
+                <div class="h-subheading mb-16px" style="font-size: 18px;">Prioritise With Scientific Scoring</div>
+                <div class="price-formula">
+                    P + R + I + C − E = Priority Score
+                </div>
+                {% for letter, name, desc in [
+                    ("P", "Profit Impact", "Will fixing this improve revenue or margin?"),
+                    ("R", "Risk if Ignored", "What happens if the founder delays action?"),
+                    ("I", "Immediacy", "How urgently does this need attention?"),
+                    ("C", "Confidence", "How strongly does data support this diagnosis?"),
+                    ("E", "Effort", "How hard is it to fix? (Subtracted — lower is better)"),
+                ] %}
+                <div class="framework-item">
+                    <span class="framework-letter price-letter">{{ letter }}</span>
+                    <div>
+                        <div style="font-size: 13px; font-weight: 600; color: var(--text-primary);">{{ name }}</div>
+                        <div style="font-size: 12px; color: var(--text-muted);">{{ desc }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- CTA -->
+    <div class="cta-block">
+        <h3 class="cta-title">Ready to get clarity?</h3>
+        <p class="cta-sub">Most founders take 3 minutes to complete. Demo loads instantly.</p>
+        <div class="d-flex gap-16px justify-content-center flex-wrap">
+            <a href="{{ url_for('intake') }}" class="btn btn-primary btn-lg d-flex align-items-center gap-8px">
+                <i class="bi bi-play-fill"></i> Start My Diagnosis
+            </a>
+            <a href="{{ url_for('demo') }}" class="btn btn-outline btn-lg d-flex align-items-center gap-8px">
+                <i class="bi bi-eye"></i> See ₹8 Cr Demo
+            </a>
+        </div>
+    </div>
+
+    <!-- Workflow Timeline -->
+    <div>
+        <div class="h-subheading mb-16px" style="font-size: 18px;">Business Workflow</div>
+        <div class="workflow-timeline">
+            <div class="timeline-step">Founder Intake</div>
+            <i class="bi bi-arrow-right timeline-arrow"></i>
+            <div class="timeline-step">Decision Intelligence</div>
+            <i class="bi bi-arrow-right timeline-arrow"></i>
+            <div class="timeline-step">RCTMD Analysis</div>
+            <i class="bi bi-arrow-right timeline-arrow"></i>
+            <div class="timeline-step">PRICE Prioritization</div>
+            <i class="bi bi-arrow-right timeline-arrow"></i>
+            <div class="timeline-step">Monday Action Plan</div>
+            <i class="bi bi-arrow-right timeline-arrow"></i>
+            <div class="timeline-step">Report</div>
+        </div>
+    </div>
+
+</div>
+{% endif %}
+
+<style>
+/* ── Hero styles ────────────────────────────────────────── */
+.hero-section {
+    padding: var(--space-8) 0 var(--space-4);
+    text-align: center;
+}
+.hero-badge {
+    display: inline-block;
+    background: rgba(37,99,235,0.12);
+    color: var(--primary-color);
+    border: 1px solid rgba(37,99,235,0.25);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 4px 14px;
+    border-radius: 20px;
+    margin-bottom: 24px;
+}
+.hero-title {
+    font-size: clamp(28px, 4vw, 48px);
+    font-weight: 800;
+    color: var(--text-primary);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    margin-bottom: 20px;
+}
+.hero-sub {
+    font-size: 16px;
+    color: var(--text-secondary);
+    max-width: 600px;
+    margin: 0 auto 32px;
+    line-height: 1.7;
+}
+.hero-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+/* Feature icons */
+.feature-icon {
+    font-size: 28px;
+    color: var(--primary-color);
+    margin-bottom: 12px;
+}
+
+/* Framework items */
+.framework-badge {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--primary-color);
+    background: rgba(37,99,235,0.1);
+    border: 1px solid rgba(37,99,235,0.2);
+    padding: 3px 10px;
+    border-radius: 10px;
+    display: inline-block;
+    margin-bottom: 12px;
+}
+.price-badge {
+    color: var(--warning-color);
+    background: rgba(245,158,11,0.1);
+    border-color: rgba(245,158,11,0.2);
+}
+.framework-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(51,65,85,0.4);
+}
+.framework-item:last-child { border-bottom: none; }
+.framework-letter {
+    width: 28px; height: 28px;
+    background: var(--primary-color);
+    color: white;
+    font-size: 13px; font-weight: 700;
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+}
+.price-letter { background: var(--warning-color); }
+.price-formula {
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-md);
+    padding: 10px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--warning-color);
+    font-family: monospace;
+    margin-bottom: 16px;
+}
+
+/* CTA block */
+.cta-block {
+    background: linear-gradient(135deg, rgba(37,99,235,0.12), rgba(124,58,237,0.08));
+    border: 1px solid rgba(37,99,235,0.2);
+    border-radius: var(--border-radius-lg);
+    padding: var(--space-5);
+    text-align: center;
+}
+.cta-title {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 8px;
+}
+.cta-sub {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-bottom: 24px;
+}
+
+.btn-lg {
+    padding: 12px 24px;
+    font-size: 15px;
+}
+</style>
+{% endblock %}

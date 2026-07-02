@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="saas-card d-flex flex-column align-items-center justify-content-center" style="min-height: 60vh;">
+    <i class="bi bi-tools text-secondary mb-3" style="font-size: 3rem;"></i>
+    <h3 class="mb-2">Module Under Development</h3>
+    <p class="text-secondary text-center max-w-md">
+        This section is currently being developed and will be integrated soon.
+    </p>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-primary mt-3">
+        <i class="bi bi-arrow-left me-2"></i> Return to Dashboard
+    </a>
+</div>
+{% endblock %}

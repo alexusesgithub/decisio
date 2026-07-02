@@ -1,0 +1,302 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex flex-column gap-24px">
+
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-16px">
+        <div>
+            <div class="d-flex align-items-center gap-8px mb-8px">
+                <span class="badge-status badge-success"><i class="bi bi-check-circle-fill"></i> Diagnosis Complete</span>
+            </div>
+            <h1 class="h-subheading mb-4px">
+                {{ form_data.business_name }} — RCTMD Diagnosis
+            </h1>
+            <p class="t-body">{{ form_data.industry }} · {{ form_data.revenue_range }} · Revenue: {{ form_data.revenue_status }}</p>
+        </div>
+        <div class="d-flex gap-8px flex-wrap">
+            <a href="{{ url_for('intake') }}" class="btn btn-outline d-flex align-items-center gap-8px">
+                <i class="bi bi-pencil"></i> Edit Inputs
+            </a>
+            <a href="{{ url_for('monday') }}" class="btn btn-primary d-flex align-items-center gap-8px">
+                <i class="bi bi-calendar-check"></i> Monday Plan
+            </a>
+        </div>
+    </div>
+
+    <!-- ── Business Snapshot Row ───────────────────────────────────────── -->
+    <div class="row g-16px">
+        {% set color_map = {'danger': '#EF4444', 'warning': '#F59E0B', 'success': '#10B981'} %}
+
+        <!-- Confidence Score Card -->
+        <div class="col-md-3 col-sm-6">
+            <div class="b2b-card text-center">
+                <div class="card-header-sm mb-8px">Overall Confidence</div>
+                <div class="key-value" style="color: {% if results.confidence.score >= 65 %}var(--success-color){% elif results.confidence.score >= 40 %}var(--warning-color){% else %}var(--danger-color){% endif %};">
+                    {{ results.confidence.score }}%
+                </div>
+                <div class="t-muted" style="font-size: 12px;">Diagnosis reliability</div>
+            </div>
+        </div>
+
+        <!-- Top Priority Card -->
+        <div class="col-md-3 col-sm-6">
+            <div class="b2b-card text-center">
+                <div class="card-header-sm mb-8px">Top Priority Area</div>
+                <div class="key-value" style="font-size: 22px; color: var(--danger-color);">{{ results.top_area }}</div>
+                <div class="t-muted" style="font-size: 12px;">Highest PRICE score</div>
+            </div>
+        </div>
+
+        <!-- Top PRICE Score -->
+        <div class="col-md-3 col-sm-6">
+            <div class="b2b-card text-center">
+                <div class="card-header-sm mb-8px">Top PRICE Score</div>
+                <div class="key-value" style="color: var(--warning-color);">
+                    {{ results.ranked[0][1].priority_score }}<span class="t-muted" style="font-size: 16px;">/20</span>
+                </div>
+                <div class="t-muted" style="font-size: 12px;">{{ results.ranked[0][0] }}</div>
+            </div>
+        </div>
+
+        <!-- Revenue Status -->
+        <div class="col-md-3 col-sm-6">
+            <div class="b2b-card text-center">
+                <div class="card-header-sm mb-8px">Revenue Status</div>
+                <div class="key-value" style="font-size: 22px;
+                    color: {% if form_data.revenue_status == 'Growing' %}var(--success-color){% elif form_data.revenue_status == 'Stable' %}var(--warning-color){% else %}var(--danger-color){% endif %};">
+                    {{ form_data.revenue_status }}
+                </div>
+                <div class="t-muted" style="font-size: 12px;">Self-reported</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Behavioral Analysis ───────────────────────────────────────── -->
+    <div class="b2b-card border-primary">
+        <div class="h-subheading mb-16px" style="font-size: 18px;">
+            <i class="bi bi-brain text-primary me-2"></i> Behavioral Business Analysis
+        </div>
+        <p class="t-muted mb-4" style="font-size: 13px;">Our AI analyzed your language patterns, decision clarity, and operational maturity based on your responses.</p>
+        
+        <div class="row g-16px">
+            {% for obs in results.behavioral_analysis.observations %}
+            <div class="col-md-6">
+                <div class="behavioral-card severity-{{ obs.severity }}">
+                    <div class="d-flex align-items-start gap-12px">
+                        <div class="obs-icon"><i class="bi {{ obs.icon }}"></i></div>
+                        <div>
+                            <div class="t-small fw-bold text-uppercase" style="letter-spacing: 0.5px; opacity: 0.7;">{{ obs.trait }}</div>
+                            <div class="obs-title">{{ obs.finding }}</div>
+                            <div class="obs-desc">{{ obs.description }}</div>
+                            <div class="obs-evidence">
+                                <strong>Evidence:</strong> {{ obs.evidence }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- ── Uploaded Data Insights ────────────────────────────────────── -->
+    {% if results.data_insights %}
+    <div class="b2b-card border-success">
+        <div class="h-subheading mb-16px" style="font-size: 18px;">
+            <i class="bi bi-file-earmark-bar-graph text-success me-2"></i> Uploaded Data Insights
+        </div>
+        <div class="row g-16px">
+            {% for insight in results.data_insights %}
+            <div class="col-md-6">
+                <div class="data-insight-card type-{{ insight.type }}">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge-status badge-{{ 'danger' if insight.type == 'critical' else 'warning' if insight.type == 'warning' else 'success' }}">
+                            {{ insight.area }}
+                        </span>
+                    </div>
+                    <div class="insight-text">{{ insight.text }}</div>
+                    <div class="insight-evidence"><i class="bi bi-info-circle me-1"></i> {{ insight.evidence }}</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ── PRICE Priority Scoring Table ───────────────────────────────── -->
+    <div class="b2b-card">
+        <div class="d-flex justify-content-between align-items-center mb-24px">
+            <div>
+                <div class="h-subheading" style="font-size: 18px;">PRICE Priority Scoring</div>
+                <div class="t-muted" style="font-size: 12px; margin-top: 4px;">
+                    Formula: Priority = Profit Impact + Risk + Immediacy + Confidence − Effort &nbsp;|&nbsp; Max score: 20
+                </div>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="price-table">
+                <thead>
+                    <tr>
+                        <th>Area</th>
+                        <th title="Profit/Revenue Impact">P</th>
+                        <th title="Risk if Ignored">R</th>
+                        <th title="Immediacy/Urgency">I</th>
+                        <th title="Confidence">C</th>
+                        <th title="Effort (subtracted)">−E</th>
+                        <th>Score</th>
+                        <th>Severity</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for area, s in results.ranked %}
+                    {% set score = s.priority_score %}
+                    {% set severity = "Critical" if score >= 16 else "High" if score >= 12 else "Medium" if score >= 8 else "Low" %}
+                    {% set sev_class = "badge-critical" if score >= 16 else "badge-critical" if score >= 12 else "badge-warning" if score >= 8 else "badge-success" %}
+                    <tr class="{% if loop.first %}top-row{% endif %}">
+                        <td>
+                            <div class="d-flex align-items-center gap-8px">
+                                <div class="area-dot" style="background-color: {{ color_map[s.color] }};"></div>
+                                <span style="font-weight: 500; color: var(--text-primary);">{{ area }}</span>
+                            </div>
+                        </td>
+                        <td><div class="score-pip">{{ s.P }}</div></td>
+                        <td><div class="score-pip">{{ s.R }}</div></td>
+                        <td><div class="score-pip">{{ s.I }}</div></td>
+                        <td><div class="score-pip">{{ s.C }}</div></td>
+                        <td><div class="score-pip effort-pip">{{ s.E }}</div></td>
+                        <td>
+                            <div class="priority-score-display">
+                                <span class="score-number {% if score >= 14 %}score-high{% elif score >= 9 %}score-med{% else %}score-low{% endif %}">
+                                    {{ score }}
+                                </span>
+                                <div class="score-bar-track-sm">
+                                    <div class="score-bar-fill-sm" style="width: {{ (score / 20 * 100)|int }}%; background: {{ color_map[s.color] }};"></div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge-status {{ sev_class }}">{{ severity }}</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ── RCTMD Diagnosis Cards ───────────────────────────────────────── -->
+    <div>
+        <div class="h-subheading mb-16px" style="font-size: 18px;">RCTMD Business Diagnosis</div>
+        <div class="row g-16px">
+            {% for area, s in results.ranked %}
+            <div class="col-xl col-md-6">
+                <div class="b2b-card diag-card diag-{{ s.color }}">
+                    <div class="d-flex justify-content-between align-items-start mb-16px">
+                        <div class="diag-area-header">
+                            <i class="bi {{ s.icon }} diag-icon"></i>
+                            <span>{{ area }}</span>
+                        </div>
+                        <span class="badge-status badge-{{ s.color if s.color != 'danger' else 'critical' }}">
+                            {{ s.priority_score }}/20
+                        </span>
+                    </div>
+                    <p class="t-small diag-text">{{ s.diagnosis }}</p>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- ── Navigation Row ─────────────────────────────────────────────── -->
+    <div class="d-flex justify-content-between align-items-center pb-32px flex-wrap gap-16px mt-4">
+        <a href="{{ url_for('intake') }}" class="btn btn-outline d-flex align-items-center gap-8px">
+            <i class="bi bi-arrow-left"></i> Start Over
+        </a>
+        <div class="d-flex gap-8px">
+            <a href="{{ url_for('report') }}" class="btn btn-outline d-flex align-items-center gap-8px">
+                <i class="bi bi-file-earmark-text"></i> Full Report
+            </a>
+            <a href="{{ url_for('monday') }}" class="btn btn-primary d-flex align-items-center gap-8px">
+                <i class="bi bi-calendar-check-fill"></i> Monday Action Plan
+                <i class="bi bi-arrow-right"></i>
+            </a>
+        </div>
+    </div>
+
+</div>
+
+<style>
+/* ── Diagnosis Page Styles ─────────────────────────────── */
+
+/* PRICE Table */
+.price-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.price-table th { text-align: left; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; padding: 8px 12px; border-bottom: 1px solid var(--border-color); }
+.price-table td { padding: 12px; border-bottom: 1px solid rgba(51,65,85,0.5); vertical-align: middle; }
+.price-table tr:last-child td { border-bottom: none; }
+.price-table tr.top-row td { background: rgba(37,99,235,0.05); }
+.area-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.score-pip { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.effort-pip { color: var(--danger-color); border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.05); }
+.priority-score-display { display: flex; align-items: center; gap: 10px; }
+.score-number { font-size: 20px; font-weight: 700; min-width: 32px; }
+.score-high { color: var(--danger-color); }
+.score-med  { color: var(--warning-color); }
+.score-low  { color: var(--success-color); }
+.score-bar-track-sm { flex: 1; height: 4px; background: var(--border-color); border-radius: 2px; overflow: hidden; min-width: 60px; }
+.score-bar-fill-sm { height: 100%; border-radius: 2px; transition: width 1s ease; }
+
+/* Diagnosis cards */
+.diag-card { height: 100%; }
+.diag-area-header { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.diag-icon { font-size: 18px; }
+.diag-warning .diag-icon { color: var(--warning-color); }
+.diag-danger  .diag-icon { color: var(--danger-color); }
+.diag-success .diag-icon { color: var(--success-color); }
+.diag-text { font-size: 13px; line-height: 1.6; color: var(--text-secondary); margin: 0; }
+
+/* Behavioral Analysis */
+.behavioral-card {
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-lg);
+    padding: 16px;
+    height: 100%;
+}
+.behavioral-card.severity-high { border-left: 3px solid var(--danger-color); }
+.behavioral-card.severity-medium { border-left: 3px solid var(--warning-color); }
+.behavioral-card.severity-positive { border-left: 3px solid var(--success-color); }
+.behavioral-card.severity-neutral { border-left: 3px solid var(--primary-color); }
+
+.obs-icon { font-size: 20px; color: var(--text-primary); opacity: 0.8; }
+.obs-title { font-size: 15px; font-weight: 600; color: var(--text-primary); margin-bottom: 6px; }
+.obs-desc { font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 8px; }
+.obs-evidence { font-size: 11px; color: var(--text-muted); background: rgba(0,0,0,0.1); padding: 6px 10px; border-radius: 4px; border-left: 2px solid var(--border-color); }
+
+/* Data Insights */
+.data-insight-card {
+    background: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-md);
+    padding: 16px;
+    height: 100%;
+}
+.data-insight-card.type-critical { border-left: 3px solid var(--danger-color); }
+.data-insight-card.type-warning { border-left: 3px solid var(--warning-color); }
+.data-insight-card.type-positive { border-left: 3px solid var(--success-color); }
+.insight-text { font-size: 13px; font-weight: 500; color: var(--text-primary); margin-bottom: 8px; line-height: 1.5; }
+.insight-evidence { font-size: 11px; color: var(--text-muted); }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const fills = document.querySelectorAll('.score-bar-fill-sm');
+    fills.forEach(f => {
+        const target = f.style.width;
+        f.style.width = '0%';
+        setTimeout(() => { f.style.width = target; }, 100);
+    });
+});
+</script>
+{% endblock %}

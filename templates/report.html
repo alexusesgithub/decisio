@@ -1,0 +1,405 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex flex-column gap-24px">
+
+    <!-- Header + Print Button -->
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-16px">
+        <div>
+            <h1 class="h-subheading mb-4px">Comprehensive Business Intelligence Report</h1>
+            <p class="t-body">{{ form_data.business_name }} · Generated {{ now }}</p>
+        </div>
+        <div class="d-flex gap-8px flex-wrap">
+            <button onclick="window.print()" class="btn btn-primary d-flex align-items-center gap-8px">
+                <i class="bi bi-printer-fill"></i> Save as PDF / Print
+            </button>
+            <a href="{{ url_for('diagnosis') }}" class="btn btn-outline d-flex align-items-center gap-8px">
+                <i class="bi bi-arrow-left"></i> Back to Diagnosis
+            </a>
+        </div>
+    </div>
+
+    <!-- ── Report Content ─────────────────────────────────────────────── -->
+    <div class="report-body" id="reportBody">
+
+        <!-- Cover Block -->
+        <div class="report-cover b2b-card mb-0">
+            <div class="report-brand">
+                <div class="brand-logo me-2"><i class="bi bi-bar-chart-fill"></i></div>
+                Monday Clarity AI
+            </div>
+            <h2 class="report-title">Business Intelligence Report</h2>
+            <div class="report-meta-grid">
+                <div class="report-meta-item">
+                    <div class="report-meta-label">Business</div>
+                    <div class="report-meta-value">{{ form_data.business_name }}</div>
+                </div>
+                <div class="report-meta-item">
+                    <div class="report-meta-label">Industry</div>
+                    <div class="report-meta-value">{{ form_data.industry }}</div>
+                </div>
+                <div class="report-meta-item">
+                    <div class="report-meta-label">Revenue Range</div>
+                    <div class="report-meta-value">{{ form_data.revenue_range }}</div>
+                </div>
+                <div class="report-meta-item">
+                    <div class="report-meta-label">Revenue Status</div>
+                    <div class="report-meta-value status-{{ form_data.revenue_status | lower }}">{{ form_data.revenue_status }}</div>
+                </div>
+                <div class="report-meta-item">
+                    <div class="report-meta-label">Top Priority</div>
+                    <div class="report-meta-value" style="color: var(--danger-color);">{{ results.top_area }}</div>
+                </div>
+                <div class="report-meta-item">
+                    <div class="report-meta-label">Confidence Score</div>
+                    <div class="report-meta-value" style="color: var(--primary-color);">{{ results.confidence.score }}% ({{ results.confidence.level | title }})</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 1: Executive Summary -->
+        <div class="report-section-header">01 — Executive Summary</div>
+        <div class="b2b-card report-text-block">
+            <p>{{ results.executive_summary }}</p>
+            <div class="d-flex align-items-center gap-12px mt-3 p-3" style="background: rgba(37,99,235,0.05); border-left: 3px solid var(--primary-color); border-radius: 4px;">
+                <i class="bi bi-bullseye fs-4 text-primary"></i>
+                <div>
+                    <strong>Your Goal:</strong> "{{ form_data.success_outcome }}"<br>
+                    <span class="text-muted" style="font-size: 12px;">This report is structured to help you achieve this outcome.</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 2: Strengths & Weaknesses -->
+        <div class="report-section-header">02 — Key Strengths & Weaknesses</div>
+        <div class="row g-16px">
+            <div class="col-md-6">
+                <div class="b2b-card h-100">
+                    <h3 class="t-small fw-bold text-success mb-3 text-uppercase"><i class="bi bi-plus-circle me-1"></i> Key Strengths</h3>
+                    {% for item in results.strengths %}
+                    <div class="mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+                        <div class="fw-bold text-light" style="font-size: 14px;">{{ item.title }}</div>
+                        <div class="text-secondary mt-1" style="font-size: 13px; line-height: 1.4;">{{ item.description }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="b2b-card h-100">
+                    <h3 class="t-small fw-bold text-danger mb-3 text-uppercase"><i class="bi bi-dash-circle me-1"></i> Key Weaknesses</h3>
+                    {% for item in results.weaknesses %}
+                    <div class="mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+                        <div class="fw-bold text-light" style="font-size: 14px;">{{ item.title }}</div>
+                        <div class="text-secondary mt-1" style="font-size: 13px; line-height: 1.4;">{{ item.description }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 3: Root Cause & Bottlenecks -->
+        <div class="report-section-header">03 — Root Cause & Critical Bottlenecks</div>
+        <div class="row g-16px">
+            <div class="col-md-6">
+                <div class="b2b-card h-100">
+                    <h3 class="t-small fw-bold text-warning mb-3 text-uppercase"><i class="bi bi-diagram-3 me-1"></i> Root Cause Analysis</h3>
+                    {% for rc in results.root_causes %}
+                    <div class="mb-3">
+                        <div class="fw-bold text-warning" style="font-size: 14px;">{{ rc.cause }}</div>
+                        <div class="text-secondary mt-1" style="font-size: 13px; line-height: 1.5;">{{ rc.explanation }}</div>
+                        <div class="text-muted mt-1" style="font-size: 11px;"><i class="bi bi-link-45deg"></i> {{ rc.connection }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="b2b-card h-100">
+                    <h3 class="t-small fw-bold text-danger mb-3 text-uppercase"><i class="bi bi-funnel me-1"></i> Critical Bottlenecks</h3>
+                    {% for bn in results.bottlenecks %}
+                    <div class="mb-3 p-3 rounded" style="background: rgba(239,68,68,0.1); border-left: 2px solid var(--danger-color);">
+                        <div class="fw-bold text-light" style="font-size: 14px;">{{ bn.title }}</div>
+                        <div class="text-secondary mt-1" style="font-size: 13px; line-height: 1.5;">{{ bn.description }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 4: Domain Insights -->
+        <div class="report-section-header">04 — Domain Insights</div>
+        
+        {% if results.financial_insights %}
+        <div class="b2b-card mb-16px">
+            <h3 class="t-small fw-bold text-info mb-3 text-uppercase"><i class="bi bi-cash-stack me-1"></i> Financial Insights</h3>
+            <div class="row g-3">
+                {% for insight in results.financial_insights %}
+                <div class="col-md-6">
+                    <div class="p-3 rounded h-100 border border-secondary border-opacity-25 bg-dark bg-opacity-10">
+                        <span class="badge-status badge-{{ 'danger' if insight.type == 'critical' else 'warning' if insight.type == 'warning' else 'success' }} mb-2">
+                            {{ insight.title }}
+                        </span>
+                        <div class="text-secondary" style="font-size: 13px; line-height: 1.5;">{{ insight.description }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+        
+        <div class="row g-16px">
+            <div class="col-md-6">
+                <div class="b2b-card h-100">
+                    <h3 class="t-small fw-bold text-info mb-3 text-uppercase"><i class="bi bi-gear me-1"></i> Operational Insights</h3>
+                    {% for insight in results.operational_insights %}
+                    <div class="mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+                        <div class="fw-bold text-{{ 'danger' if insight.type == 'critical' else 'warning' if insight.type == 'warning' else 'success' }}" style="font-size: 13px;">{{ insight.title }}</div>
+                        <div class="text-secondary mt-1" style="font-size: 13px;">{{ insight.description }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="b2b-card h-100">
+                    <h3 class="t-small fw-bold text-info mb-3 text-uppercase"><i class="bi bi-people me-1"></i> Customer Insights</h3>
+                    {% for insight in results.customer_insights %}
+                    <div class="mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+                        <div class="fw-bold text-{{ 'danger' if insight.type == 'critical' else 'warning' if insight.type == 'warning' else 'success' }}" style="font-size: 13px;">{{ insight.title }}</div>
+                        <div class="text-secondary mt-1" style="font-size: 13px;">{{ insight.description }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 5: Risk Analysis -->
+        <div class="report-section-header">05 — Risk Analysis & Recommendations</div>
+        <div class="b2b-card p-0 overflow-hidden">
+            {% for risk in results.risk_analysis %}
+            <div class="p-4 {% if not loop.last %}border-bottom border-secondary border-opacity-25{% endif %}">
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <span class="badge-status badge-primary">Recommended Action</span>
+                    <strong class="text-light">{{ risk.action }}</strong>
+                </div>
+                
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div class="p-3 h-100 rounded" style="background: rgba(16,185,129,0.05); border: 1px solid rgba(16,185,129,0.2);">
+                            <div class="fw-bold text-success mb-1" style="font-size: 12px;"><i class="bi bi-graph-up-arrow me-1"></i> Expected Outcome</div>
+                            <div class="text-secondary mb-3" style="font-size: 13px;">{{ risk.expected_outcome }}</div>
+                            
+                            <div class="fw-bold text-success mb-1" style="font-size: 12px;"><i class="bi bi-percent me-1"></i> Success Probability</div>
+                            <div class="text-secondary" style="font-size: 13px;">{{ risk.success_probability }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="p-3 h-100 rounded" style="background: rgba(239,68,68,0.05); border: 1px solid rgba(239,68,68,0.2);">
+                            <div class="fw-bold text-danger mb-1" style="font-size: 12px;"><i class="bi bi-exclamation-triangle me-1"></i> Potential Risk</div>
+                            <div class="text-secondary mb-3" style="font-size: 13px;">{{ risk.risk }} ({{ risk.why_risky }})</div>
+                            
+                            <div class="fw-bold text-warning mb-1" style="font-size: 12px;"><i class="bi bi-shield-check me-1"></i> Mitigation Strategy</div>
+                            <div class="text-secondary" style="font-size: 13px;">{{ risk.mitigation }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Section 6: Action Plans -->
+        <div class="report-section-header">06 — Action Plans & Strategy</div>
+        
+        <!-- 30-Day -->
+        <div class="b2b-card mb-16px">
+            <h3 class="t-small fw-bold text-primary mb-3 text-uppercase"><i class="bi bi-calendar3 me-1"></i> 30-Day Roadmap ({{ results.top_area }} Focus)</h3>
+            <div class="table-responsive">
+                <table class="report-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 100px;">Timeline</th>
+                            <th>Goal / Milestone</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for m in results.thirty_day_plan %}
+                        <tr>
+                            <td class="fw-bold text-light">{{ m.week }}</td>
+                            <td>{{ m.goal }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Long Term Strategy -->
+        <div class="b2b-card">
+            <h3 class="t-small fw-bold text-primary mb-3 text-uppercase"><i class="bi bi-compass me-1"></i> Long-Term Strategy</h3>
+            <div class="row g-3">
+                {% for strat in results.long_term_strategy %}
+                <div class="col-md-6">
+                    <div class="p-3 rounded border border-primary border-opacity-25 h-100">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div class="fw-bold text-light" style="font-size: 14px;">{{ strat.title }}</div>
+                            <span class="badge bg-secondary bg-opacity-25 text-light" style="font-size: 10px;">{{ strat.timeline }}</span>
+                        </div>
+                        <div class="text-secondary" style="font-size: 13px; line-height: 1.5;">{{ strat.description }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Section 7: Similar Business Case Study -->
+        <div class="report-section-header">07 — Case Study: Similar Business</div>
+        <div class="b2b-card" style="background: linear-gradient(to bottom right, var(--card-color), rgba(37,99,235,0.05)); border: 1px solid rgba(37,99,235,0.3);">
+            {% if results.case_study.found %}
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <i class="bi bi-book-half fs-4 text-primary"></i>
+                <h3 class="text-light m-0" style="font-size: 18px;">{{ results.case_study.title }}</h3>
+            </div>
+            
+            <div class="mb-3">
+                <span class="badge bg-secondary bg-opacity-50 text-light mb-2"><i class="bi bi-building"></i> Profile Match</span>
+                <p class="text-secondary" style="font-size: 13px;">{{ results.case_study.profile }}</p>
+            </div>
+            
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <div class="fw-bold text-warning mb-1" style="font-size: 13px;">The Challenge</div>
+                    <p class="text-secondary" style="font-size: 13px; line-height: 1.5;">{{ results.case_study.challenge }}</p>
+                </div>
+                <div class="col-md-6">
+                    <div class="fw-bold text-success mb-1" style="font-size: 13px;">The Solution Implemented</div>
+                    <p class="text-secondary" style="font-size: 13px; line-height: 1.5;">{{ results.case_study.solution }}</p>
+                </div>
+            </div>
+            
+            <div class="p-3 rounded mb-4" style="background: rgba(16,185,129,0.1); border-left: 3px solid var(--success-color);">
+                <div class="fw-bold text-success mb-1" style="font-size: 13px;">Business Outcome</div>
+                <p class="text-secondary mb-0" style="font-size: 13px; line-height: 1.5;">{{ results.case_study.outcome }}</p>
+            </div>
+            
+            <div>
+                <div class="fw-bold text-light mb-2" style="font-size: 14px;"><i class="bi bi-lightbulb text-warning"></i> Key Lessons Applicable to You</div>
+                <ul class="text-secondary m-0 ps-3" style="font-size: 13px; line-height: 1.6;">
+                    {% for lesson in results.case_study.lessons %}
+                    <li class="mb-1">{{ lesson }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% else %}
+            <!-- No Match -->
+            <div class="text-center py-4">
+                <i class="bi bi-search fs-1 text-secondary mb-3"></i>
+                <h3 class="text-light" style="font-size: 16px;">{{ results.case_study.title }}</h3>
+                <p class="text-secondary mx-auto" style="font-size: 13px; max-width: 500px;">{{ results.case_study.challenge }}</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Section 8: What NOT To Do -->
+        <div class="report-section-header">08 — What NOT To Do</div>
+        <div class="b2b-card">
+            <div class="row g-3">
+                {% for item in results.what_not_todo %}
+                <div class="col-12">
+                    <div class="report-dont-item">{{ item }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="report-footer mt-5 pt-4 border-top border-secondary border-opacity-25 text-center text-muted" style="font-size: 12px;">
+            <div class="fw-bold mb-1">Monday Clarity AI — Data-Driven Business Intelligence</div>
+            <div class="mb-3">Generated for: {{ form_data.business_name }} | Industry: {{ form_data.industry }}</div>
+            <div class="report-disclaimer mx-auto" style="max-width: 600px; line-height: 1.5;">
+                This report is based on founder-provided inputs, behavioral analysis, and uploaded data parsing. It serves as an intelligent decision-support tool, identifying blind spots and risks. It is not a substitute for professional legal or financial advice. Revisit this diagnosis in 30 days.
+            </div>
+        </div>
+
+    </div><!-- /report-body -->
+
+</div>
+
+<style>
+/* ── Report Page Styles ─────────────────────────────────── */
+
+.report-cover {
+    border: 1px solid var(--border-color);
+    padding: var(--space-4);
+}
+.report-brand {
+    display: flex;
+    align-items: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: var(--space-3);
+}
+.report-title {
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: var(--space-3);
+}
+.report-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 16px;
+}
+.report-meta-item {}
+.report-meta-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+.report-meta-value { font-size: 16px; font-weight: 600; color: var(--text-primary); }
+.status-flat    { color: var(--warning-color) !important; }
+.status-growing { color: var(--success-color) !important; }
+.status-declining { color: var(--danger-color) !important; }
+
+.report-section-header {
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-primary);
+    padding: 12px 0;
+    border-bottom: 2px solid var(--border-color);
+    margin-top: 24px;
+    margin-bottom: 16px;
+}
+.report-text-block p {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 0;
+}
+
+/* Generic report table */
+.report-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.report-table th { text-align: left; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; padding: 10px 12px; border-bottom: 1px solid var(--border-color); }
+.report-table td { padding: 12px; border-bottom: 1px solid rgba(51,65,85,0.3); color: var(--text-secondary); font-size: 13px; vertical-align: top; }
+.report-table tr:last-child td { border-bottom: none; }
+
+.report-dont-item {
+    font-size: 13px;
+    color: var(--text-secondary);
+    padding: 10px 12px;
+    background: rgba(239,68,68,0.05);
+    border-left: 3px solid var(--danger-color);
+    border-radius: 4px;
+    line-height: 1.5;
+}
+
+/* ── Print Styles ─────────────────────────────────────────── */
+@media print {
+    .navbar-top, .btn, a[href] { display: none !important; }
+    body { background: white !important; color: black !important; }
+    .b2b-card { border: 1px solid #ccc !important; background: white !important; break-inside: avoid; }
+    .h-subheading, .report-title { color: black !important; }
+    .t-body, .t-small, .t-muted, .text-secondary, .text-muted, .text-light { color: #333 !important; }
+    .report-section-header { color: black !important; border-color: #000 !important; }
+    .report-body { padding: 0 !important; }
+    .bg-dark, .bg-secondary { background: #f8f9fa !important; border: 1px solid #ddd !important; }
+    .badge-primary, .badge { color: black !important; border: 1px solid #000; background: none !important; }
+}
+</style>
+{% endblock %}
