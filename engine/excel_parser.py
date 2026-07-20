@@ -1,5 +1,5 @@
 """
-Monday Clarity AI — Excel / CSV Data Parser
+Decisio — CSV/Excel Data Parser
 =============================================
 Parses uploaded business data files (.xlsx, .csv) and maps columns
 to standard business metric categories for analysis.

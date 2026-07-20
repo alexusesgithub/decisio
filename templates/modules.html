@@ -1,0 +1,409 @@
+{% extends 'base.html' %}
+{% block title %}Module Directory{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column gap-5">
+
+    <!-- Page Header -->
+    <div class="d-flex align-items-center justify-content-between pb-4 border-bottom">
+        <div>
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <div style="width: 40px; height: 40px; border-radius: 8px; background: rgba(37,99,235,0.1); color: var(--color-primary); display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                    <i class="bi bi-grid-3x3-gap"></i>
+                </div>
+                <h1 class="text-h2 m-0">Module Directory</h1>
+            </div>
+            <p class="text-caption text-secondary">Every available capability in Decisio. Modules unlock as you progress through the journey.</p>
+        </div>
+        <a href="{{ url_for('new_diagnosis') }}" class="btn btn-primary d-flex align-items-center gap-2">
+            <i class="bi bi-plus-lg"></i> New Diagnosis
+        </a>
+    </div>
+
+    <!-- Journey Progress Overview -->
+    <div class="modules-journey-bar p-4" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px;">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <div>
+                <div class="text-tiny text-uppercase text-secondary" style="font-weight: 700; letter-spacing: 0.06em;">Founder Journey</div>
+                <div class="text-body color-heading" style="font-weight: 600; margin-top: 2px;">Step {{ wf.journey_step }} of 7 Complete</div>
+            </div>
+            <div class="text-h3 color-heading" style="font-weight: 700;">{{ wf.journey_pct }}%</div>
+        </div>
+        <div style="height: 8px; background: var(--bg-main); border-radius: 4px; border: 1px solid var(--border-color); overflow: hidden;">
+            <div style="height: 100%; width: {{ wf.journey_pct }}%; background: linear-gradient(90deg, var(--color-primary), #9333EA); border-radius: 4px; transition: width 0.6s ease;"></div>
+        </div>
+        <div class="d-flex gap-4 mt-3 flex-wrap">
+            <div class="d-flex align-items-center gap-2 text-caption">
+                <div style="width: 10px; height: 10px; border-radius: 50%; background: var(--color-success);"></div>
+                <span class="text-secondary">Completed</span>
+            </div>
+            <div class="d-flex align-items-center gap-2 text-caption">
+                <div style="width: 10px; height: 10px; border-radius: 50%; background: var(--color-primary);"></div>
+                <span class="text-secondary">Available</span>
+            </div>
+            <div class="d-flex align-items-center gap-2 text-caption">
+                <div style="width: 10px; height: 10px; border-radius: 50%; background: var(--border-color);"></div>
+                <span class="text-secondary">Locked</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Next Step CTA -->
+    {% if wf.journey_pct < 100 %}
+    <div class="next-step-banner d-flex align-items-center gap-4 p-4" style="background: linear-gradient(135deg, rgba(37,99,235,0.06), rgba(147,51,234,0.06)); border: 1.5px solid rgba(37,99,235,0.2); border-radius: 12px;">
+        <div style="width: 44px; height: 44px; border-radius: 50%; background: var(--color-primary); color: white; font-size: 18px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+            <i class="bi {{ next_step.icon }}"></i>
+        </div>
+        <div style="flex: 1;">
+            <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700; letter-spacing: 0.06em;">Recommended Next Step</div>
+            <div class="text-body color-heading" style="font-weight: 700; margin-bottom: 2px;">{{ next_step.label }}</div>
+            <div class="text-caption text-secondary">{{ next_step.desc }}</div>
+        </div>
+        <a href="{{ next_step.url }}" class="btn btn-primary" style="white-space: nowrap;">
+            Continue <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+    </div>
+    {% endif %}
+
+    <!-- Section: Foundation -->
+    <div>
+        <div class="text-tiny text-uppercase text-secondary mb-3" style="font-weight: 700; letter-spacing: 0.08em;">📋 Foundation</div>
+        <div class="modules-grid">
+
+            <!-- Company Workspace -->
+            <div class="module-card {{ 'module-done' if wf.has_company else 'module-available' }}">
+                <div class="module-card-header">
+                    <div class="module-icon" style="background: rgba(37,99,235,0.1); color: var(--color-primary);">
+                        <i class="bi bi-building"></i>
+                    </div>
+                    {% if wf.has_company %}
+                    <span class="module-status-badge status-done"><i class="bi bi-check2 me-1"></i>Completed</span>
+                    {% else %}
+                    <span class="module-status-badge status-available">Available</span>
+                    {% endif %}
+                </div>
+                <h3 class="module-title">Company Workspace</h3>
+                <p class="module-desc">Set up your company profile — name, industry, revenue range, and team size. This is the foundation for all analysis.</p>
+                <a href="{{ url_for('workspace') }}" class="btn {{ 'btn-outline' if wf.has_company else 'btn-primary' }} btn-sm module-btn">
+                    {{ 'Edit Workspace' if wf.has_company else 'Set Up Workspace' }} <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+            <!-- Business Onboarding -->
+            <div class="module-card {{ 'module-done' if wf.has_onboarding else 'module-available' }}">
+                <div class="module-card-header">
+                    <div class="module-icon" style="background: rgba(37,99,235,0.1); color: var(--color-primary);">
+                        <i class="bi bi-clipboard-data"></i>
+                    </div>
+                    {% if wf.has_onboarding %}
+                    <span class="module-status-badge status-done"><i class="bi bi-check2 me-1"></i>Completed</span>
+                    {% else %}
+                    <span class="module-status-badge status-available">Available</span>
+                    {% endif %}
+                </div>
+                <h3 class="module-title">Business Onboarding</h3>
+                <p class="module-desc">Complete the 8-step questionnaire about your products, customers, financials, problems, and goals. This feeds the AI engine.</p>
+                <a href="{{ url_for('intake') }}" class="btn {{ 'btn-outline' if wf.has_onboarding else 'btn-primary' }} btn-sm module-btn">
+                    {{ 'Update Data' if wf.has_onboarding else 'Start Onboarding' }} <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Section: Analysis -->
+    <div>
+        <div class="text-tiny text-uppercase text-secondary mb-3" style="font-weight: 700; letter-spacing: 0.08em;">🧠 Analysis Engine</div>
+        <div class="modules-grid">
+
+            <!-- AI Diagnosis -->
+            <div class="module-card {{ 'module-done' if wf.has_diagnosis else ('module-in-progress' if wf.has_kb else 'module-locked') }}">
+                <div class="module-card-header">
+                    <div class="module-icon" style="background: rgba(37,99,235,0.1); color: var(--color-primary);">
+                        <i class="bi bi-cpu"></i>
+                    </div>
+                    {% if wf.has_diagnosis %}
+                    <span class="module-status-badge status-done"><i class="bi bi-check2 me-1"></i>Completed</span>
+                    {% elif wf.has_kb %}
+                    <span class="module-status-badge status-progress"><i class="bi bi-arrow-clockwise me-1"></i>In Progress</span>
+                    {% else %}
+                    <span class="module-status-badge status-locked"><i class="bi bi-lock-fill me-1"></i>Needs Onboarding</span>
+                    {% endif %}
+                </div>
+                <h3 class="module-title">AI Diagnosis <span class="module-badge-rctmd">RCTMD</span></h3>
+                <p class="module-desc">The AI investigation engine analyzes your inputs and ranks bottlenecks using the PRICE scoring methodology — giving every problem a severity score.</p>
+                <a href="{{ url_for('diagnosis') if wf.has_diagnosis else (url_for('followup') if wf.has_kb else url_for('intake')) }}" class="btn {{ 'btn-outline' if wf.has_diagnosis else 'btn-primary' }} btn-sm module-btn {{ 'module-btn-locked' if not wf.has_kb and not wf.has_diagnosis }}">
+                    {% if wf.has_diagnosis %}View Diagnosis
+                    {% elif wf.has_kb %}Continue Diagnosis
+                    {% else %}Start Onboarding First
+                    {% endif %} <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+            <!-- Competitor Intelligence -->
+            <div class="module-card {{ 'module-done' if wf.has_competitor else ('module-available' if wf.has_kb else 'module-locked') }}">
+                <div class="module-card-header">
+                    <div class="module-icon" style="background: rgba(239,68,68,0.1); color: var(--color-danger);">
+                        <i class="bi bi-crosshair"></i>
+                    </div>
+                    {% if wf.has_competitor %}
+                    <span class="module-status-badge status-done"><i class="bi bi-check2 me-1"></i>Completed</span>
+                    {% elif wf.has_kb %}
+                    <span class="module-status-badge status-available">Available</span>
+                    {% else %}
+                    <span class="module-status-badge status-locked"><i class="bi bi-lock-fill me-1"></i>Locked</span>
+                    {% endif %}
+                </div>
+                <h3 class="module-title">Competitor Intelligence</h3>
+                <p class="module-desc">Enter a competitor name and URL. The AI compares their positioning, pricing, strengths, and weaknesses against your business profile.</p>
+                <a href="{{ url_for('competitor') }}" class="btn {{ 'btn-outline' if wf.has_competitor else ('btn-primary' if wf.has_kb else 'btn-outline') }} btn-sm module-btn">
+                    {{ 'View Analysis' if wf.has_competitor else ('Run Analysis' if wf.has_kb else 'Complete Onboarding First') }} <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+            <!-- Business Intelligence -->
+            <div class="module-card {{ 'module-done' if wf.has_bi else ('module-available' if wf.has_kb else 'module-locked') }}">
+                <div class="module-card-header">
+                    <div class="module-icon" style="background: rgba(34,197,94,0.1); color: var(--color-success);">
+                        <i class="bi bi-graph-up-arrow"></i>
+                    </div>
+                    {% if wf.has_bi %}
+                    <span class="module-status-badge status-done"><i class="bi bi-check2 me-1"></i>Completed</span>
+                    {% elif wf.has_kb %}
+                    <span class="module-status-badge status-available">Available</span>
+                    {% else %}
+                    <span class="module-status-badge status-locked"><i class="bi bi-lock-fill me-1"></i>Locked</span>
+                    {% endif %}
+                </div>
+                <h3 class="module-title">Business Intelligence</h3>
+                <p class="module-desc">Research market conditions, industry trends, and benchmark data relevant to your specific business problem using AI-powered search.</p>
+                <a href="{{ url_for('bi') }}" class="btn {{ 'btn-outline' if wf.has_bi else ('btn-primary' if wf.has_kb else 'btn-outline') }} btn-sm module-btn">
+                    {{ 'View Insights' if wf.has_bi else ('Run Research' if wf.has_kb else 'Complete Onboarding First') }} <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+            <!-- Prediction Engine -->
+            <div class="module-card {{ 'module-available' if wf.has_kb else 'module-locked' }}">
+                <div class="module-card-header">
+                    <div class="module-icon" style="background: rgba(147,51,234,0.1); color: #9333EA;">
+                        <i class="bi bi-magic"></i>
+                    </div>
+                    {% if wf.has_kb %}
+                    <span class="module-status-badge status-available">Available</span>
+                    {% else %}
+                    <span class="module-status-badge status-locked"><i class="bi bi-lock-fill me-1"></i>Locked</span>
+                    {% endif %}
+                </div>
+                <h3 class="module-title">Prediction Engine</h3>
+                <p class="module-desc">Forecast business trajectories — revenue growth, churn risk, cost pressure, market expansion — with best/expected/worst-case scenarios.</p>
+                <a href="{{ url_for('predict') }}" class="btn {{ 'btn-primary' if wf.has_kb else 'btn-outline' }} btn-sm module-btn" style="{{ 'background:#9333EA; border-color:#9333EA;' if wf.has_kb }}">
+                    {{ 'Generate Prediction' if wf.has_kb else 'Complete Onboarding First' }} <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+            <!-- Risk Engine -->
+            <div class="module-card {{ 'module-available' if wf.has_kb else 'module-locked' }}">
+                <div class="module-card-header">
+                    <div class="module-icon" style="background: rgba(245,158,11,0.1); color: var(--color-warning);">
+                        <i class="bi bi-shield-exclamation"></i>
+                    </div>
+                    {% if wf.has_kb %}
+                    <span class="module-status-badge status-available">Available</span>
+                    {% else %}
+                    <span class="module-status-badge status-locked"><i class="bi bi-lock-fill me-1"></i>Locked</span>
+                    {% endif %}
+                </div>
+                <h3 class="module-title">Risk Engine</h3>
+                <p class="module-desc">Identifies financial, operational, competitive, and regulatory risks specific to your business situation, with mitigation strategies.</p>
+                <a href="{{ url_for('risk') }}" class="btn {{ 'btn-primary' if wf.has_kb else 'btn-outline' }} btn-sm module-btn">
+                    {{ 'Analyze Risks' if wf.has_kb else 'Complete Onboarding First' }} <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+            <!-- Scenario Simulator -->
+            <div class="module-card {{ 'module-available' if wf.has_diagnosis else 'module-locked' }}">
+                <div class="module-card-header">
+                    <div class="module-icon" style="background: rgba(37,99,235,0.1); color: var(--color-primary);">
+                        <i class="bi bi-sliders"></i>
+                    </div>
+                    {% if wf.has_diagnosis %}
+                    <span class="module-status-badge status-available">Available</span>
+                    {% else %}
+                    <span class="module-status-badge status-locked"><i class="bi bi-lock-fill me-1"></i>Needs Diagnosis</span>
+                    {% endif %}
+                </div>
+                <h3 class="module-title">Scenario Simulator</h3>
+                <p class="module-desc">Model strategic decisions — price changes, hiring, new channels — and simulate their financial impact before committing resources.</p>
+                <a href="{{ url_for('simulate') }}" class="btn {{ 'btn-primary' if wf.has_diagnosis else 'btn-outline' }} btn-sm module-btn">
+                    {{ 'Run Simulation' if wf.has_diagnosis else 'Complete Diagnosis First' }} <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Section: Execution -->
+    <div>
+        <div class="text-tiny text-uppercase text-secondary mb-3" style="font-weight: 700; letter-spacing: 0.08em;">🗺️ Execution</div>
+        <div class="modules-grid">
+
+            <!-- Decision Roadmap -->
+            <div class="module-card {{ 'module-done' if wf.has_diagnosis else 'module-locked' }}">
+                <div class="module-card-header">
+                    <div class="module-icon" style="background: rgba(34,197,94,0.1); color: var(--color-success);">
+                        <i class="bi bi-calendar2-check"></i>
+                    </div>
+                    {% if wf.has_diagnosis %}
+                    <span class="module-status-badge status-done"><i class="bi bi-check2 me-1"></i>Available</span>
+                    {% else %}
+                    <span class="module-status-badge status-locked"><i class="bi bi-lock-fill me-1"></i>Needs Diagnosis</span>
+                    {% endif %}
+                </div>
+                <h3 class="module-title">Decision Roadmap</h3>
+                <p class="module-desc">AI-generated Monday action plan with immediate triage, 7-day checklist, 30-day roadmap, and 90-day strategy — plus a to-do list.</p>
+                <a href="{{ url_for('monday') }}" class="btn {{ 'btn-primary' if wf.has_diagnosis else 'btn-outline' }} btn-sm module-btn">
+                    {{ 'View Roadmap' if wf.has_diagnosis else 'Complete Diagnosis First' }} <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+            <!-- Reports -->
+            <div class="module-card {{ 'module-available' if wf.has_diagnosis else 'module-locked' }}">
+                <div class="module-card-header">
+                    <div class="module-icon" style="background: rgba(37,99,235,0.1); color: var(--color-primary);">
+                        <i class="bi bi-file-earmark-text"></i>
+                    </div>
+                    {% if wf.has_diagnosis %}
+                    <span class="module-status-badge status-available">Available</span>
+                    {% else %}
+                    <span class="module-status-badge status-locked"><i class="bi bi-lock-fill me-1"></i>Needs Diagnosis</span>
+                    {% endif %}
+                </div>
+                <h3 class="module-title">Full Report</h3>
+                <p class="module-desc">Export a complete diagnosis report with RCTMD findings, PRICE rankings, action plan, competitor analysis, and BI insights as PDF or Markdown.</p>
+                <a href="{{ url_for('report') }}" class="btn {{ 'btn-primary' if wf.has_diagnosis else 'btn-outline' }} btn-sm module-btn">
+                    {{ 'Generate Report' if wf.has_diagnosis else 'Complete Diagnosis First' }} <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+            <!-- History & Versioning -->
+            <div class="module-card module-available">
+                <div class="module-card-header">
+                    <div class="module-icon" style="background: rgba(100,116,139,0.1); color: var(--text-secondary);">
+                        <i class="bi bi-clock-history"></i>
+                    </div>
+                    <span class="module-status-badge status-available">Always Available</span>
+                </div>
+                <h3 class="module-title">Diagnosis History</h3>
+                <p class="module-desc">View all past diagnosis versions. Compare results across time, load a previous diagnosis, and track how your business health has changed.</p>
+                <a href="{{ url_for('history') }}" class="btn btn-outline btn-sm module-btn">
+                    View History ({{ wf.diagnoses_count }} saved) <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+<style>
+.modules-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+
+@media (max-width: 1024px) {
+    .modules-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 640px) {
+    .modules-grid { grid-template-columns: 1fr; }
+}
+
+.module-card {
+    background: var(--bg-card);
+    border: 1.5px solid var(--border-color);
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: all 0.2s;
+    position: relative;
+}
+
+.module-card:hover {
+    box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+    transform: translateY(-2px);
+}
+
+.module-card.module-done { border-color: rgba(34,197,94,0.3); background: rgba(34,197,94,0.02); }
+.module-card.module-in-progress { border-color: rgba(37,99,235,0.3); background: rgba(37,99,235,0.02); }
+.module-card.module-locked { opacity: 0.65; }
+.module-card.module-locked:hover { transform: none; box-shadow: none; }
+
+.module-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+
+.module-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+}
+
+.module-status-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 20px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+}
+
+.status-done { background: #DCFCE7; color: #166534; }
+.status-available { background: #DBEAFE; color: #1E40AF; }
+.status-progress { background: #FEF3C7; color: #92400E; }
+.status-locked { background: var(--bg-main); color: var(--text-secondary); border: 1px solid var(--border-color); }
+
+.module-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-heading);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.module-badge-rctmd {
+    font-size: 9px;
+    font-weight: 700;
+    background: rgba(37,99,235,0.1);
+    color: var(--color-primary);
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: 0.05em;
+}
+
+.module-desc {
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    flex: 1;
+}
+
+.module-btn {
+    margin-top: auto;
+    align-self: flex-start;
+}
+</style>
+{% endblock %}

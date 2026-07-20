@@ -1,5 +1,5 @@
 """
-Monday Clarity AI — Behavioral Business Analysis Engine
+Decisio — Behavioral Business Analysis Engine
 ========================================================
 Replaces keyword-based scoring with real behavioral pattern detection.
 
@@ -538,7 +538,12 @@ def _rctmd_scoring(data: dict, parsed_file: dict, behavioral: dict) -> dict:
         "color": "danger" if is_paralyzed or decision_critical else "warning" if has_confusion else "success",
     }
 
-    return scores
+    from explainer import wrap_rctmd_area
+    wrapped_scores = {}
+    for area, score_data in scores.items():
+        wrapped_scores[area] = wrap_rctmd_area(area, score_data, data, parsed_file)
+
+    return wrapped_scores
 
 
 # ─────────────────────────────────────────────

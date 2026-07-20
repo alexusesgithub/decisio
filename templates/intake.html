@@ -1,231 +1,321 @@
 {% extends 'base.html' %}
 
+{% block title %}Business Onboarding{% endblock %}
+
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-xl-8 col-lg-10">
-
-        <!-- Page Header -->
-        <div class="mb-32px">
-            <div class="d-flex align-items-center gap-8px mb-16px">
-                <a href="{{ url_for('dashboard') }}" class="btn-back">
-                    <i class="bi bi-arrow-left"></i> Back
+<div class="d-flex justify-content-center">
+    <div style="width: 100%; max-width: 700px;">
+        
+        <!-- Wizard Header -->
+        <div class="d-flex justify-content-between align-items-end mb-5">
+            <div>
+                <a href="{{ url_for('dashboard') }}" class="btn btn-ghost btn-sm mb-3" style="padding-left: 0;">
+                    <i class="bi bi-arrow-left"></i> Back to Dashboard
                 </a>
+                <h1 class="text-h2 mb-1">Business Onboarding</h1>
+                <p class="text-body text-secondary mb-0">Tell us about your business — we'll generate a personalised AI diagnosis.</p>
             </div>
-            <h1 class="h-subheading mb-8px">Business Intake & Data Upload</h1>
-            <p class="t-body">Answer these 10 core questions and upload your business data. We will analyze your responses and ask dynamic follow-up questions to ensure high confidence.</p>
-
-            <!-- Demo Case Button -->
-            <a href="{{ url_for('demo') }}" class="btn btn-demo mt-16px d-inline-flex align-items-center gap-8px">
-                <i class="bi bi-play-circle-fill"></i>
-                Load Demo Case — ₹8 Cr Manufacturing
-            </a>
+            <div class="text-end">
+                <span class="badge badge-success mb-2" style="font-size: 12px; font-weight: 600;"><i class="bi bi-clock-history"></i> ~3 mins</span>
+            </div>
         </div>
 
-        <!-- Progress Bar -->
-        <div class="intake-progress mb-32px">
-            <div class="progress-bar-track">
-                <div class="progress-bar-fill" id="progressFill" style="width: 0%"></div>
+        <!-- Sample Data Banner -->
+        <div class="sample-banner mb-4 p-3 d-flex align-items-center gap-3" style="background: linear-gradient(135deg, rgba(37,99,235,0.06) 0%, rgba(147,51,234,0.06) 100%); border: 1px solid rgba(37,99,235,0.2); border-radius: var(--radius-lg);">
+            <div style="width: 36px; height: 36px; border-radius: 50%; background: rgba(37,99,235,0.1); color: var(--color-primary); display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0;">
+                <i class="bi bi-lightbulb"></i>
             </div>
-            <span class="t-muted" id="progressText" style="font-size: 12px;">0 of 10 completed</span>
+            <div style="flex: 1;">
+                <div class="text-tiny color-heading" style="font-weight: 700;">Sample data is pre-filled to guide you</div>
+                <div class="text-tiny text-secondary">Edit the greyed-out examples with your real business info. The AI will tailor results to your inputs.</div>
+            </div>
+            <button type="button" id="fillSampleBtn" class="btn btn-outline btn-sm" style="white-space: nowrap;">
+                <i class="bi bi-magic me-1"></i> Fill Sample
+            </button>
         </div>
 
-        <!-- Intake Form -->
-        <form method="POST" action="{{ url_for('intake_submit') }}" id="intakeForm" enctype="multipart/form-data">
+        <!-- Wizard Progress -->
+        <div class="wizard-progress mb-5">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-tiny text-secondary text-uppercase" style="font-weight: 700; letter-spacing: 0.05em;" id="stepCounter">Step 1 of 8</span>
+                <span class="text-tiny text-secondary" id="progressPct">12%</span>
+            </div>
+            <div class="progress-bar-track" style="height: 6px; background: var(--bg-main); border-radius: 3px; overflow: hidden; border: 1px solid var(--border-color);">
+                <div class="progress-bar-fill" id="wizardProgress" style="width: 12.5%; height: 100%; background: linear-gradient(90deg, var(--color-primary), #9333EA); border-radius: 3px; transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);"></div>
+            </div>
+            <!-- Step Dots -->
+            <div class="d-flex justify-content-between mt-2" id="stepDots">
+                {% for i in range(1, 9) %}
+                <div class="step-dot {% if i == 1 %}active{% endif %}" data-dot="{{ i }}" style="width: 8px; height: 8px; border-radius: 50%; background: {% if i == 1 %}var(--color-primary){% else %}var(--border-color){% endif %}; transition: all 0.3s;"></div>
+                {% endfor %}
+            </div>
+        </div>
 
-            <!-- ── Section 1: Business Identity ─────────────────────────── -->
-            <div class="form-section">
-                <div class="form-section-label">
-                    <span class="section-badge">01</span> Business Identity
+        <!-- Wizard Form -->
+        <form method="POST" action="{{ url_for('intake') }}" id="wizardForm" enctype="multipart/form-data">
+
+            <!-- STEP 1: Identity -->
+            <div class="wizard-step active" data-step="1">
+                <div class="step-badge mb-3"><span>Step 1</span> Identity</div>
+                <h3 class="text-h3 color-heading mb-2">What is your business identity?</h3>
+                <p class="text-body text-secondary mb-4">Tell us who you are and what industry you operate in.</p>
+                <div class="form-group mb-4">
+                    <label class="form-label color-heading mb-2" for="business_name" style="font-weight: 600;">Business Name <span class="color-danger">*</span></label>
+                    <div class="input-with-icon">
+                        <i class="bi bi-building input-icon"></i>
+                        <input type="text" id="business_name" name="business_name" class="form-control auto-save has-icon" placeholder="e.g. Verma Auto Parts Pvt. Ltd." value="{{ form_data.get('business_name', '') }}" required>
+                    </div>
+                    <div class="field-hint mt-1"><i class="bi bi-info-circle me-1"></i>Your registered company or brand name</div>
                 </div>
-
-                <div class="row g-16px">
-                    <!-- Q1: Business Name and Industry -->
-                    <div class="col-md-6">
-                        <div class="form-group" data-question="1">
-                            <label class="form-label" for="business_name">
-                                What is your business name? <span class="label-required">*</span>
-                            </label>
-                            <input type="text" id="business_name" name="business_name" class="form-control-custom mb-3" placeholder="e.g. Sharma Textiles" value="{{ form_data.get('business_name', '') }}" required>
-                            
-                            <label class="form-label" for="industry">
-                                What is your industry? <span class="label-required">*</span>
-                            </label>
-                            <input type="text" id="industry" name="industry" class="form-control-custom" placeholder="e.g. Manufacturing, Retail" value="{{ form_data.get('industry', '') }}" required>
-                        </div>
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2" for="industry" style="font-weight: 600;">Industry <span class="color-danger">*</span></label>
+                    <div class="input-with-icon">
+                        <i class="bi bi-tag input-icon"></i>
+                        <input type="text" id="industry" name="industry" class="form-control auto-save has-icon" placeholder="e.g. Auto Parts Manufacturing, B2B SaaS, Retail" value="{{ form_data.get('industry', '') }}" required>
                     </div>
-
-                    <!-- Q2: Products / Services -->
-                    <div class="col-md-6">
-                        <div class="form-group" data-question="2">
-                            <label class="form-label" for="products_services">
-                                What are your main products or services? <span class="label-required">*</span>
-                            </label>
-                            <textarea id="products_services" name="products_services" class="form-control-custom h-100" rows="4" placeholder="Briefly describe what you sell..." required>{{ form_data.get('products_services', '') }}</textarea>
-                        </div>
-                    </div>
-
-                    <!-- Q3: Ideal Customer -->
-                    <div class="col-12">
-                        <div class="form-group" data-question="3">
-                            <label class="form-label" for="ideal_customer">
-                                Who is your ideal customer? <span class="label-required">*</span>
-                            </label>
-                            <p class="form-hint">Describe their industry, size, demographic, or main pain point.</p>
-                            <textarea id="ideal_customer" name="ideal_customer" class="form-control-custom" rows="2" placeholder="e.g. Mid-sized restaurants looking to reduce food waste..." required>{{ form_data.get('ideal_customer', '') }}</textarea>
-                        </div>
-                    </div>
+                    <div class="field-hint mt-1"><i class="bi bi-info-circle me-1"></i>Be specific — "B2B SaaS for SMBs" is better than just "Tech"</div>
                 </div>
             </div>
 
-            <!-- ── Section 2: Business Performance ─────────────────────────── -->
-            <div class="form-section">
-                <div class="form-section-label">
-                    <span class="section-badge">02</span> Business Performance
+            <!-- STEP 2: Offering & Customer -->
+            <div class="wizard-step" data-step="2">
+                <div class="step-badge mb-3"><span>Step 2</span> Offering</div>
+                <h3 class="text-h3 color-heading mb-2">What do you do and who for?</h3>
+                <p class="text-body text-secondary mb-4">Briefly describe your offering and target market.</p>
+                <div class="form-group mb-4">
+                    <label class="form-label color-heading mb-2" for="products_services" style="font-weight: 600;">Main products or services <span class="color-danger">*</span></label>
+                    <textarea id="products_services" name="products_services" class="form-control auto-save" rows="3" placeholder="e.g. We manufacture OEM brake pads and clutch kits supplied to 120+ auto repair workshops across Maharashtra. Also sell direct-to-consumer via our dealer network." required>{{ form_data.get('products_services', '') }}</textarea>
+                    <div class="field-hint mt-1"><i class="bi bi-info-circle me-1"></i>Include your main revenue streams and flagship products</div>
                 </div>
-
-                <div class="row g-16px">
-                    <!-- Revenue Range -->
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label class="form-label">Annual Revenue Range <span class="label-required">*</span></label>
-                            <div class="radio-group vertical">
-                                {% set ranges = ["Below ₹5 Cr", "₹5 Cr – ₹10 Cr", "₹10 Cr – ₹25 Cr", "₹25 Cr – ₹50 Cr", "Above ₹50 Cr"] %}
-                                {% for r in ranges %}
-                                <label class="radio-card {% if form_data.get('revenue_range') == r %}selected{% endif %}">
-                                    <input type="radio" name="revenue_range" value="{{ r }}" {% if form_data.get('revenue_range') == r %}checked{% endif %} required>
-                                    <span>{{ r }}</span>
-                                </label>
-                                {% endfor %}
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Q4: Revenue Status -->
-                    <div class="col-md-6">
-                        <div class="form-group" data-question="4">
-                            <label class="form-label">
-                                Is your revenue currently growing, stable, or declining? <span class="label-required">*</span>
-                            </label>
-                            <div class="radio-group vertical mt-2">
-                                {% for status, icon, color in [("Growing", "bi-arrow-up-right", "success"), ("Stable", "bi-dash-lg", "warning"), ("Declining", "bi-arrow-down-right", "danger")] %}
-                                <label class="radio-card status-card status-{{ color }} {% if form_data.get('revenue_status') == status %}selected{% endif %}">
-                                    <input type="radio" name="revenue_status" value="{{ status }}" {% if form_data.get('revenue_status') == status %}checked{% endif %} required>
-                                    <i class="bi {{ icon }}"></i>
-                                    <span>{{ status }}</span>
-                                </label>
-                                {% endfor %}
-                            </div>
-                        </div>
-                    </div>
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2" for="ideal_customer" style="font-weight: 600;">Ideal Customer <span class="color-danger">*</span></label>
+                    <textarea id="ideal_customer" name="ideal_customer" class="form-control auto-save" rows="3" placeholder="e.g. Mid-size auto repair workshops (5–20 bays) in Tier 1 & 2 cities, typically family-owned, procuring ₹2–5L worth of parts monthly, value reliability over price." required>{{ form_data.get('ideal_customer', '') }}</textarea>
+                    <div class="field-hint mt-1"><i class="bi bi-info-circle me-1"></i>Industry, size, location, and what they care most about</div>
                 </div>
             </div>
 
-            <!-- ── Section 3: Current Challenges ─────────────────────────── -->
-            <div class="form-section">
-                <div class="form-section-label">
-                    <span class="section-badge">03</span> Current Challenges
-                </div>
-
-                <!-- Q5: Biggest Problem -->
-                <div class="form-group mb-24px" data-question="5">
-                    <label class="form-label">What is your biggest business challenge right now? <span class="label-required">*</span></label>
-                    <div class="radio-group">
-                        {% for problem, icon in [("Sales / Revenue", "bi-graph-up"), ("Costs / Margins", "bi-cash-stack"), ("Team / Execution", "bi-people"), ("Competition", "bi-shop"), ("Operations / Process", "bi-gear"), ("Decision Confusion", "bi-question-circle")] %}
-                        <label class="radio-card problem-card {% if form_data.get('biggest_problem') == problem %}selected{% endif %}">
-                            <input type="radio" name="biggest_problem" value="{{ problem }}" {% if form_data.get('biggest_problem') == problem %}checked{% endif %} required>
-                            <i class="bi {{ icon }}"></i>
-                            <span>{{ problem }}</span>
-                        </label>
-                        {% endfor %}
-                    </div>
-                </div>
-
-                <!-- Q6: Customer Acquisition -->
-                <div class="form-group mb-24px" data-question="6">
-                    <label class="form-label">How do you currently acquire customers? <span class="label-required">*</span></label>
-                    <p class="form-hint">Select all that apply.</p>
-                    <div class="checkbox-group mb-2">
-                        {% set ca_methods = ["Referrals / Word of Mouth", "Cold Outreach (Email/Call)", "Paid Ads (Google/Meta)", "SEO / Content", "Trade Shows / Events", "Partnerships"] %}
-                        {% set selected_ca = form_data.get('customer_acquisition', '') %}
-                        {% for method in ca_methods %}
-                        <label class="checkbox-card {% if method in selected_ca %}selected{% endif %}">
-                            <input type="checkbox" name="customer_acquisition" value="{{ method }}" {% if method in selected_ca %}checked{% endif %}>
-                            <span>{{ method }}</span>
-                        </label>
-                        {% endfor %}
-                    </div>
-                    <input type="text" name="customer_acquisition_text" class="form-control-custom mt-2" placeholder="Other methods..." value="{{ form_data.get('customer_acquisition_text', '') }}">
-                </div>
-
-                <!-- Q7: Recent Change -->
-                <div class="form-group mb-24px" data-question="7">
-                    <label class="form-label" for="recent_change">What has changed in your business over the last 3–6 months? <span class="label-required">*</span></label>
-                    <textarea id="recent_change" name="recent_change" class="form-control-custom" rows="2" placeholder="e.g. Lost a major client, hired a new sales head, material costs went up..." required>{{ form_data.get('recent_change', '') }}</textarea>
-                </div>
+            <!-- STEP 3: Financial Health -->
+            <div class="wizard-step" data-step="3">
+                <div class="step-badge mb-3"><span>Step 3</span> Financials</div>
+                <h3 class="text-h3 color-heading mb-2">How is your business performing?</h3>
+                <p class="text-body text-secondary mb-4">This helps us gauge your size and trajectory. All data stays private.</p>
                 
-                <!-- Q8: Decision Needed -->
-                <div class="form-group mb-24px" data-question="8">
-                    <label class="form-label" for="decision_needed">What decision do you need to make this week? <span class="label-required">*</span></label>
-                    <textarea id="decision_needed" name="decision_needed" class="form-control-custom" rows="2" placeholder="e.g. Whether to cut prices, fire an underperforming manager, or invest in ads..." required>{{ form_data.get('decision_needed', '') }}</textarea>
-                </div>
-            </div>
-
-            <!-- ── Section 4: Data & Outcomes ────────────────────────────── -->
-            <div class="form-section">
-                <div class="form-section-label">
-                    <span class="section-badge">04</span> Data & Outcomes
-                </div>
-
-                <!-- Q9: Success Outcome -->
-                <div class="form-group mb-24px" data-question="9">
-                    <label class="form-label" for="success_outcome">What outcome would make this business analysis successful for you? <span class="label-required">*</span></label>
-                    <textarea id="success_outcome" name="success_outcome" class="form-control-custom" rows="2" placeholder="e.g. A clear step-by-step plan to recover our lost margin..." required>{{ form_data.get('success_outcome', '') }}</textarea>
-                </div>
-
-                <!-- Q10: Data Upload -->
-                <div class="form-group mb-16px" data-question="10">
-                    <label class="form-label">What business data or documents can you upload today?</label>
-                    <p class="form-hint">Select what you have available. The more data you provide, the more accurate the analysis.</p>
-                    <div class="checkbox-group mb-3">
-                        {% for item in ["Sales / Revenue Data", "Expense / P&L Data", "Customer / Lead Data", "None (I will answer manually)"] %}
-                        <label class="checkbox-card {% if item in form_data.get('available_data', []) %}selected{% endif %}">
-                            <input type="checkbox" name="available_data" value="{{ item }}" {% if item in form_data.get('available_data', []) %}checked{% endif %}>
-                            <span>{{ item }}</span>
+                <div class="form-group mb-5">
+                    <label class="form-label color-heading mb-3" style="font-weight: 600;">Annual Revenue Range <span class="color-danger">*</span></label>
+                    <div class="d-flex flex-column gap-3">
+                        {% set ranges = ["Below ₹5 Cr", "₹5 Cr – ₹10 Cr", "₹10 Cr – ₹25 Cr", "₹25 Cr – ₹50 Cr", "Above ₹50 Cr"] %}
+                        {% for r in ranges %}
+                        <label class="radio-card {% if form_data.get('revenue_range') == r %}selected{% endif %}">
+                            <input type="radio" name="revenue_range" value="{{ r }}" class="auto-save d-none" {% if form_data.get('revenue_range') == r %}checked{% endif %} required>
+                            <div class="d-flex align-items-center gap-3" style="width: 100%;">
+                                <i class="bi bi-currency-rupee text-secondary" style="font-size: 16px;"></i>
+                                <span>{{ r }}</span>
+                                {% if r == "₹5 Cr – ₹10 Cr" %}
+                                <span class="ms-auto badge badge-neutral" style="font-size: 10px;">Most common</span>
+                                {% endif %}
+                            </div>
                         </label>
                         {% endfor %}
                     </div>
+                </div>
 
-                    <!-- File Upload Zone -->
+                <div class="form-group">
+                    <label class="form-label color-heading mb-3" style="font-weight: 600;">Revenue Status <span class="color-danger">*</span></label>
+                    <div class="grid grid-3 gap-3">
+                        {% for status, icon, color, desc in [("Growing", "bi-arrow-up-right", "success", "Up >10% YoY"), ("Stable", "bi-dash-lg", "warning", "Flat ±10% YoY"), ("Declining", "bi-arrow-down-right", "danger", "Down >10% YoY")] %}
+                        <label class="radio-card status-card status-{{ color }} {% if form_data.get('revenue_status') == status %}selected{% endif %}" style="text-align: center; flex-direction: column; gap: 8px; padding: 20px 12px;">
+                            <input type="radio" name="revenue_status" value="{{ status }}" class="auto-save d-none" {% if form_data.get('revenue_status') == status %}checked{% endif %} required>
+                            <i class="bi {{ icon }}" style="font-size: 24px;"></i>
+                            <span style="font-weight: 600;">{{ status }}</span>
+                            <span class="text-tiny text-secondary">{{ desc }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 4: Biggest Problem -->
+            <div class="wizard-step" data-step="4">
+                <div class="step-badge mb-3"><span>Step 4</span> Bottleneck</div>
+                <h3 class="text-h3 color-heading mb-2">What is your biggest bottleneck right now?</h3>
+                <p class="text-body text-secondary mb-4">Select the area causing the most pain. This drives the AI's entire investigation focus.</p>
+                <div class="form-group">
+                    <div class="d-flex flex-column gap-3">
+                        {% for problem, icon, desc in [
+                            ("Sales / Revenue", "bi-graph-up", "Struggling to grow top-line or close deals"),
+                            ("Costs / Margins", "bi-cash-stack", "Rising costs eating into profits"),
+                            ("Team / Execution", "bi-people", "Hiring, retention, or delivery issues"),
+                            ("Competition", "bi-shop", "Losing market share to competitors"),
+                            ("Operations / Process", "bi-gear", "Inefficient workflows or scaling bottlenecks"),
+                            ("Decision Confusion", "bi-question-circle", "Too many options, unclear priorities")
+                        ] %}
+                        <label class="radio-card problem-card {% if form_data.get('biggest_problem') == problem %}selected{% endif %}">
+                            <input type="radio" name="biggest_problem" value="{{ problem }}" class="auto-save auto-advance d-none" {% if form_data.get('biggest_problem') == problem %}checked{% endif %} required>
+                            <div class="d-flex align-items-center gap-3" style="flex: 1;">
+                                <div class="problem-icon">
+                                    <i class="bi {{ icon }}" style="font-size: 20px;"></i>
+                                </div>
+                                <div>
+                                    <div style="font-weight: 600; font-size: 14px;">{{ problem }}</div>
+                                    <div class="text-tiny text-secondary">{{ desc }}</div>
+                                </div>
+                            </div>
+                            <i class="bi bi-chevron-right text-secondary ms-auto"></i>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 5: Customer Acquisition -->
+            <div class="wizard-step" data-step="5">
+                <div class="step-badge mb-3"><span>Step 5</span> Growth</div>
+                <h3 class="text-h3 color-heading mb-2">How do you acquire customers?</h3>
+                <p class="text-body text-secondary mb-4">Select all that apply. The AI will spot gaps and opportunities in your acquisition mix.</p>
+                <div class="form-group">
+                    <div class="d-flex flex-column gap-3 mb-4">
+                        {% set ca_methods = [
+                            ("Referrals / Word of Mouth", "bi-share"),
+                            ("Cold Outreach (Email/Call)", "bi-telephone"),
+                            ("Paid Ads (Google/Meta)", "bi-megaphone"),
+                            ("SEO / Content", "bi-search"),
+                            ("Trade Shows / Events", "bi-calendar-event"),
+                            ("Partnerships", "bi-handshake")
+                        ] %}
+                        {% set selected_ca = form_data.get('customer_acquisition', '') %}
+                        {% for method, icon in ca_methods %}
+                        <label class="checkbox-card {% if method in selected_ca %}selected{% endif %}">
+                            <input type="checkbox" name="customer_acquisition" value="{{ method }}" class="auto-save d-none" {% if method in selected_ca %}checked{% endif %}>
+                            <i class="bi {{ icon }} text-secondary me-2" style="font-size: 16px;"></i>
+                            <span>{{ method }}</span>
+                            <i class="bi bi-check2 check-indicator ms-auto" style="opacity: 0; color: var(--color-primary); transition: opacity 0.2s;"></i>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    <div class="input-with-icon">
+                        <i class="bi bi-plus-circle input-icon"></i>
+                        <input type="text" name="customer_acquisition_text" class="form-control auto-save has-icon" placeholder="Other channels (e.g. WhatsApp marketing, distributor network...)" value="{{ form_data.get('customer_acquisition_text', '') }}">
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 6: Recent Changes & Decisions -->
+            <div class="wizard-step" data-step="6">
+                <div class="step-badge mb-3"><span>Step 6</span> Context</div>
+                <h3 class="text-h3 color-heading mb-2">What is happening internally?</h3>
+                <p class="text-body text-secondary mb-4">Context is crucial for an accurate diagnosis. Be candid — your data is private.</p>
+                <div class="form-group mb-4">
+                    <label class="form-label color-heading mb-2" for="recent_change" style="font-weight: 600;">What has changed in your business over the last 3–6 months? <span class="color-danger">*</span></label>
+                    <textarea id="recent_change" name="recent_change" class="form-control auto-save" rows="3" placeholder="e.g. We lost our top 2 distribution accounts (15% of revenue) due to competitor undercutting. Hired a new Sales Head in March but he's still ramping up. Raw material costs rose ~18% since Q4." required>{{ form_data.get('recent_change', '') }}</textarea>
+                    <div class="field-hint mt-1"><i class="bi bi-info-circle me-1"></i>Include any major events: lost clients, new hires, price changes, market shifts</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2" for="decision_needed" style="font-weight: 600;">What decision do you need to make this week? <span class="color-danger">*</span></label>
+                    <textarea id="decision_needed" name="decision_needed" class="form-control auto-save" rows="3" placeholder="e.g. Whether to cut product prices by 10% to match competitor, or invest ₹15L in a new direct-to-consumer e-commerce channel instead." required>{{ form_data.get('decision_needed', '') }}</textarea>
+                    <div class="field-hint mt-1"><i class="bi bi-info-circle me-1"></i>The AI will prioritize evidence relevant to this specific decision</div>
+                </div>
+            </div>
+
+            <!-- STEP 7: Desired Outcome -->
+            <div class="wizard-step" data-step="7">
+                <div class="step-badge mb-3"><span>Step 7</span> Goals</div>
+                <h3 class="text-h3 color-heading mb-2">What does success look like?</h3>
+                <p class="text-body text-secondary mb-4">Define what a successful analysis would yield for you. This anchors the AI's recommendations.</p>
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2" for="success_outcome" style="font-weight: 600;">Desired Outcome <span class="color-danger">*</span></label>
+                    <textarea id="success_outcome" name="success_outcome" class="form-control auto-save" rows="5" placeholder="e.g. A clear step-by-step plan to recover our lost margin over 90 days — ideally without cutting headcount. I want to understand if the problem is pricing, operations, or sales execution, and what the #1 lever I should pull is." required>{{ form_data.get('success_outcome', '') }}</textarea>
+                    <div class="field-hint mt-1"><i class="bi bi-info-circle me-1"></i>The more specific your goal, the more actionable the AI's roadmap will be</div>
+                </div>
+
+                <!-- Outcome Examples -->
+                <div class="mt-4">
+                    <div class="text-tiny text-secondary mb-2" style="font-weight: 600;">Quick examples — click to use:</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="outcome-chip" onclick="setOutcome('A prioritized action plan to grow revenue by 20% in the next quarter without adding headcount.')">📈 Grow revenue 20%</button>
+                        <button type="button" class="outcome-chip" onclick="setOutcome('Clear guidance on whether to expand to a new city or double down on our existing market first.')">🗺️ Expansion decision</button>
+                        <button type="button" class="outcome-chip" onclick="setOutcome('Identify the root cause of our margin erosion and a concrete plan to get back to 25%+ gross margins.')">💰 Fix margin erosion</button>
+                        <button type="button" class="outcome-chip" onclick="setOutcome('A hiring and delegation plan so I can step back from daily operations and work on strategy.')">👥 Reduce founder dependency</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STEP 8: Data Upload -->
+            <div class="wizard-step" data-step="8">
+                <div class="step-badge mb-3"><span>Step 8</span> Data</div>
+                <h3 class="text-h3 color-heading mb-2">Upload Business Data</h3>
+                <p class="text-body text-secondary mb-4">The more data you provide, the more accurate the analysis. All files are processed locally.</p>
+                
+                <div class="form-group mb-5">
+                    <label class="form-label color-heading mb-3" style="font-weight: 600;">Available Data</label>
+                    <div class="d-flex flex-column gap-3">
+                        {% for item, icon in [("Sales / Revenue Data", "bi-bar-chart"), ("Expense / P&L Data", "bi-receipt"), ("Customer / Lead Data", "bi-people"), ("None (I will answer manually)", "bi-chat-text")] %}
+                        <label class="checkbox-card {% if item in form_data.get('available_data', []) %}selected{% endif %}">
+                            <input type="checkbox" name="available_data" value="{{ item }}" class="auto-save d-none" {% if item in form_data.get('available_data', []) %}checked{% endif %}>
+                            <i class="bi {{ icon }} text-secondary me-2" style="font-size: 16px;"></i>
+                            <span>{{ item }}</span>
+                            <i class="bi bi-check2 check-indicator ms-auto" style="opacity: 0; color: var(--color-primary); transition: opacity 0.2s;"></i>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="form-group">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <label class="form-label mb-0">Upload Business Data</label>
-                        <a href="{{ url_for('static', filename='files/company_data_template.xlsx') }}" download class="btn btn-sm btn-outline-primary" style="font-size: 11px;">
-                            <i class="bi bi-download"></i> Download Sample Excel
+                        <label class="form-label color-heading mb-0" style="font-weight: 600;">Upload File <span class="text-secondary" style="font-weight: 400;">(optional but recommended)</span></label>
+                        <a href="{{ url_for('static', filename='files/company_data_template.xlsx') }}" download class="text-tiny text-secondary" style="font-weight: 600; text-decoration: none;">
+                            <i class="bi bi-download"></i> Download Template
                         </a>
                     </div>
-                    <div class="upload-zone" id="uploadZone">
-                        <div class="upload-icon"><i class="bi bi-cloud-arrow-up"></i></div>
-                        <div class="upload-text">Drag and drop your company data here</div>
-                        <div class="upload-subtext">Supports .xlsx, .csv (Max 16MB)</div>
-                        <input type="file" id="company_file" name="company_file" accept=".xlsx,.xls,.csv" style="display: none;">
-                        <button type="button" class="btn btn-outline btn-sm mt-3" onclick="document.getElementById('company_file').click()">Browse Files</button>
+                    <div class="upload-zone p-5 text-center" id="uploadZone" style="border: 2px dashed var(--border-color); border-radius: var(--radius-lg); background: var(--bg-main); transition: all 0.3s; cursor: pointer;">
+                        <div class="upload-icon mb-3"><i class="bi bi-cloud-arrow-up text-secondary" style="font-size: 40px;"></i></div>
+                        <div class="text-body color-heading mb-1" style="font-weight: 600;">Drag and drop your company data here</div>
+                        <div class="text-caption text-secondary mb-1">Supports .xlsx, .csv (Max 16MB)</div>
+                        <div class="text-tiny text-secondary mb-3" style="color: var(--color-success) !important;"><i class="bi bi-shield-lock me-1"></i>Files are processed locally and never stored permanently</div>
+                        <input type="file" id="company_file" name="company_file" accept=".xlsx,.xls,.csv" class="d-none">
+                        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('company_file').click()">Browse Files</button>
                         
-                        <div id="fileInfo" class="file-info d-none mt-3">
-                            <i class="bi bi-file-earmark-excel text-success me-2"></i>
-                            <span id="fileName">filename.xlsx</span>
-                            <button type="button" class="btn-close ms-2" style="font-size: 10px;" id="removeFile"></button>
+                        <div id="fileInfo" class="mt-4 {% if not form_data.get('has_uploaded_file') %}d-none{% endif %}" style="display: inline-flex; align-items: center; padding: 8px 16px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+                            <i class="bi bi-file-earmark-excel color-success me-2"></i>
+                            <span id="fileName" class="text-caption color-heading" style="font-weight: 500;">{{ form_data.get('uploaded_filename', 'filename.xlsx') }}</span>
+                            <button type="button" class="btn-close ms-3" style="font-size: 10px; padding: 0; background-color: transparent; border: none; color: var(--text-secondary);" id="removeFile"><i class="bi bi-x-lg"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Completion Summary Preview -->
+                <div class="completion-preview mt-5 p-4" style="background: linear-gradient(135deg, rgba(34,197,94,0.05) 0%, rgba(37,99,235,0.05) 100%); border: 1px solid rgba(34,197,94,0.2); border-radius: var(--radius-lg);">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <i class="bi bi-check-circle-fill" style="font-size: 20px; color: var(--color-success);"></i>
+                        <div class="text-body color-heading" style="font-weight: 600;">You're all set — here's what happens next</div>
+                    </div>
+                    <div class="d-flex flex-column gap-2">
+                        <div class="d-flex align-items-center gap-2 text-caption color-heading">
+                            <div style="width: 20px; height: 20px; border-radius: 50%; background: var(--color-primary); color: white; font-size: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">1</div>
+                            <span>AI generates targeted follow-up questions to fill evidence gaps (~2 min)</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 text-caption color-heading">
+                            <div style="width: 20px; height: 20px; border-radius: 50%; background: var(--color-primary); color: white; font-size: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">2</div>
+                            <span>PRICE scoring engine ranks your bottlenecks by severity and urgency</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 text-caption color-heading">
+                            <div style="width: 20px; height: 20px; border-radius: 50%; background: var(--color-success); color: white; font-size: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">3</div>
+                            <span>You receive a full diagnosis + 90-day action roadmap</span>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Submit -->
-            <div class="d-flex justify-content-between align-items-center mt-32px pb-32px">
-                <a href="{{ url_for('dashboard') }}" class="btn btn-outline d-flex align-items-center gap-8px">
-                    <i class="bi bi-arrow-left"></i> Cancel
-                </a>
-                <button type="submit" class="btn btn-primary btn-lg d-flex align-items-center gap-8px" id="submitBtn">
-                    Continue to Diagnosis
-                    <i class="bi bi-arrow-right"></i>
+            <!-- Wizard Navigation -->
+            <div class="d-flex justify-content-between pt-4 mt-5 border-top align-items-center">
+                <button type="button" class="btn btn-outline" id="prevBtn" style="visibility: hidden;">
+                    <i class="bi bi-arrow-left"></i> Previous
+                </button>
+                <div class="text-tiny text-secondary" id="stepHint"></div>
+                <button type="button" class="btn btn-primary" id="nextBtn">
+                    Continue <i class="bi bi-arrow-right ms-2"></i>
+                </button>
+                <button type="submit" class="btn btn-primary d-none" id="submitBtn">
+                    Run Analysis <i class="bi bi-cpu ms-2"></i>
                 </button>
             </div>
 
@@ -234,291 +324,348 @@
 </div>
 
 <style>
-/* ── Intake-specific styles ─────────────────────────── */
+/* ── Wizard Layout Styles ────────────────────────────────────────────── */
 
-.btn-back {
+.wizard-step {
+    display: none;
+    animation: fadeSlideIn 0.35s ease forwards;
+}
+.wizard-step.active {
+    display: block;
+}
+
+@keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Step Badge */
+.step-badge {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-secondary);
-    padding: 4px 10px;
-    border-radius: var(--border-radius-sm);
-    border: 1px solid var(--border-color);
-    background: transparent;
-    transition: all 0.2s;
-}
-.btn-back:hover { color: var(--text-primary); background: var(--card-color); }
-
-.btn-demo {
-    background: linear-gradient(135deg, rgba(37,99,235,0.15), rgba(37,99,235,0.05));
-    color: var(--primary-color);
-    border: 1px solid rgba(37,99,235,0.3);
-    font-size: 13px;
-    font-weight: 500;
-    padding: 8px 16px;
-    border-radius: var(--border-radius-md);
-    transition: all 0.2s;
-}
-.btn-demo:hover {
-    background: rgba(37,99,235,0.2);
-    color: var(--primary-color);
-    border-color: rgba(37,99,235,0.5);
-    transform: translateY(-1px);
-}
-
-/* Progress bar */
-.intake-progress {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-.progress-bar-track {
-    flex: 1;
-    height: 4px;
-    background: var(--border-color);
-    border-radius: 2px;
-    overflow: hidden;
-}
-.progress-bar-fill {
-    height: 100%;
-    background: linear-gradient(90deg, var(--primary-color), #7c3aed);
-    border-radius: 2px;
-    transition: width 0.4s ease;
-}
-
-/* Form sections */
-.form-section {
-    background: var(--card-color);
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-lg);
-    padding: var(--space-3);
-    margin-bottom: var(--space-3);
-}
-.form-section-label {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin-bottom: var(--space-3);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-.section-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    background: var(--primary-color);
-    color: white;
     font-size: 11px;
     font-weight: 700;
-    border-radius: 50%;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-secondary);
+}
+.step-badge span {
+    background: var(--color-primary);
+    color: white;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-size: 10px;
 }
 
-/* Form elements */
-.form-group { margin-bottom: 0; }
-.form-label {
-    display: block;
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-primary);
-    margin-bottom: 6px;
+/* Input with Icon */
+.input-with-icon {
+    position: relative;
 }
-.label-required { color: var(--danger-color); margin-left: 2px; }
-.form-hint {
-    font-size: 12px;
-    color: var(--text-muted);
-    margin-bottom: 10px;
-    margin-top: -2px;
+.input-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-secondary);
+    font-size: 15px;
+    pointer-events: none;
+    z-index: 1;
+}
+.form-control.has-icon {
+    padding-left: 40px;
 }
 
-.form-control-custom {
-    width: 100%;
-    background: var(--surface-color);
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-md);
-    color: var(--text-primary);
-    font-family: var(--font-family);
-    font-size: 14px;
-    padding: 10px 14px;
-    outline: none;
-    transition: border-color 0.2s, box-shadow 0.2s;
-    resize: vertical;
+/* Field Hint */
+.field-hint {
+    font-size: 11px;
+    color: var(--text-secondary);
 }
-.form-control-custom:focus {
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px rgba(37,99,235,0.15);
-}
-.form-control-custom::placeholder { color: var(--text-muted); }
 
-/* Radio groups */
-.radio-group {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-.radio-group.vertical { flex-direction: column; }
-
-.radio-card {
+/* Radio & Checkbox Cards */
+.radio-card, .checkbox-card {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 14px;
-    background: var(--surface-color);
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-md);
-    font-size: 13px;
+    padding: 14px 18px;
+    background: var(--bg-card);
+    border: 1.5px solid var(--border-color);
+    border-radius: var(--radius-md);
+    font-size: var(--text-body-size);
     font-weight: 500;
-    color: var(--text-secondary);
+    color: var(--text-heading);
     cursor: pointer;
     transition: all 0.2s;
     user-select: none;
 }
-.radio-card input[type="radio"] { display: none; }
-.radio-card:hover {
-    border-color: var(--primary-color);
-    color: var(--text-primary);
-}
-.radio-card.selected {
-    border-color: var(--primary-color);
-    background: rgba(37,99,235,0.1);
-    color: var(--text-primary);
-}
-.radio-card i { font-size: 16px; }
 
-/* Problem cards */
-.problem-card {
-    flex-direction: column;
-    padding: 14px 16px;
-    min-width: 80px;
-    text-align: center;
-    gap: 6px;
+.radio-card:hover, .checkbox-card:hover {
+    border-color: var(--color-primary);
+    background: rgba(37,99,235,0.02);
 }
-.problem-card i { font-size: 20px; }
-
-/* Status cards */
-.status-card { width: 100%; justify-content: flex-start; }
-.status-success.selected { border-color: var(--success-color); background: rgba(16,185,129,0.1); color: var(--success-color); }
-.status-warning.selected { border-color: var(--warning-color); background: rgba(245,158,11,0.1); color: var(--warning-color); }
-.status-danger.selected  { border-color: var(--danger-color); background: rgba(239,68,68,0.1); color: var(--danger-color); }
-
-/* Checkbox group */
-.checkbox-group {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+.radio-card.selected, .checkbox-card.selected {
+    border-color: var(--color-primary);
+    background: rgba(37,99,235,0.04);
+    box-shadow: 0 0 0 1px var(--color-primary);
 }
-.checkbox-card {
+.checkbox-card.selected .check-indicator {
+    opacity: 1 !important;
+}
+
+/* Problem Card Icon */
+.problem-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-md);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 14px;
-    background: var(--surface-color);
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-md);
-    font-size: 13px;
-    font-weight: 500;
+    justify-content: center;
     color: var(--text-secondary);
-    cursor: pointer;
+    flex-shrink: 0;
     transition: all 0.2s;
-    user-select: none;
 }
-.checkbox-card input[type="checkbox"] { display: none; }
-.checkbox-card:hover { border-color: var(--primary-color); color: var(--text-primary); }
-.checkbox-card.selected {
-    border-color: var(--primary-color);
+.problem-card.selected .problem-icon {
     background: rgba(37,99,235,0.1);
-    color: var(--text-primary);
+    border-color: var(--color-primary);
+    color: var(--color-primary);
 }
+
+/* Status specific colors */
+.status-success.selected { border-color: var(--color-success); background: rgba(34,197,94,0.04); box-shadow: 0 0 0 1px var(--color-success); }
+.status-success.selected i { color: var(--color-success) !important; }
+.status-warning.selected { border-color: var(--color-warning); background: rgba(245,158,11,0.04); box-shadow: 0 0 0 1px var(--color-warning); }
+.status-warning.selected i { color: var(--color-warning) !important; }
+.status-danger.selected  { border-color: var(--color-danger); background: rgba(239,68,68,0.04); box-shadow: 0 0 0 1px var(--color-danger); }
+.status-danger.selected i { color: var(--color-danger) !important; }
 
 /* Upload Zone */
-.upload-zone {
-    border: 2px dashed var(--border-color);
-    border-radius: var(--border-radius-lg);
-    padding: 32px 16px;
-    text-align: center;
-    background: rgba(255,255,255,0.02);
-    transition: all 0.3s ease;
+.upload-zone:hover {
+    border-color: var(--color-primary) !important;
+    background: rgba(37,99,235,0.02) !important;
 }
 .upload-zone.dragover {
-    background: rgba(37,99,235,0.05);
-    border-color: var(--primary-color);
-}
-.upload-icon {
-    font-size: 32px;
-    color: var(--text-muted);
-    margin-bottom: 8px;
-}
-.upload-zone.dragover .upload-icon { color: var(--primary-color); }
-.upload-text {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-primary);
-}
-.upload-subtext {
-    font-size: 12px;
-    color: var(--text-muted);
-    margin-top: 4px;
-}
-.file-info {
-    display: inline-flex;
-    align-items: center;
-    padding: 6px 12px;
-    background: var(--surface-color);
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-md);
-    font-size: 13px;
+    background: rgba(37,99,235,0.04) !important;
+    border-color: var(--color-primary) !important;
 }
 
-.btn-lg {
-    padding: 12px 24px;
-    font-size: 15px;
+/* Outcome Chips */
+.outcome-chip {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-heading);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.outcome-chip:hover {
+    border-color: var(--color-primary);
+    background: rgba(37,99,235,0.04);
+    color: var(--color-primary);
+}
+
+/* Step Dots */
+.step-dot.active {
+    background: var(--color-primary) !important;
+    transform: scale(1.3);
+}
+.step-dot.completed {
+    background: var(--color-success) !important;
 }
 </style>
 
 <script>
-// ── Track form progress ──────────────────────────────────
-document.addEventListener('DOMContentLoaded', function() {
-    const form = document.getElementById('intakeForm');
-    const progressFill = document.getElementById('progressFill');
-    const progressText = document.getElementById('progressText');
+// Sample data for all fields
+const SAMPLE_DATA = {
+    business_name: "Verma Auto Parts Pvt. Ltd.",
+    industry: "Auto Parts Manufacturing (B2B)",
+    products_services: "We manufacture OEM brake pads, clutch kits, and suspension components supplied to 120+ auto repair workshops across Maharashtra. We also sell through a dealer network of 35 partners.",
+    ideal_customer: "Mid-size auto repair workshops (5–20 bays) in Tier 1 & 2 cities, typically family-owned, procuring ₹2–5L worth of parts monthly, who value reliability and next-day delivery over lowest price.",
+    revenue_range: "₹5 Cr – ₹10 Cr",
+    revenue_status: "Declining",
+    biggest_problem: "Costs / Margins",
+    recent_change: "Lost 2 major distribution accounts (15% of revenue) due to competitor undercutting. Hired a new Sales Head in March but still ramping. Raw material costs rose ~18% since Q4 due to supply chain issues.",
+    decision_needed: "Whether to cut product prices by 10% to match a competitor who recently entered our region, or invest ₹15L in a direct-to-consumer e-commerce channel instead.",
+    success_outcome: "A clear step-by-step plan to recover our lost margin over 90 days without cutting headcount. I want to understand if the root cause is pricing, operations, or sales execution, and what the single most impactful lever is."
+};
 
-    function updateProgress() {
-        const questions = form.querySelectorAll('[data-question]');
-        let answered = 0;
-        questions.forEach(q => {
-            const qNum = q.dataset.question;
-            const inputs = q.querySelectorAll('input, textarea, select');
-            let isAnswered = false;
-            inputs.forEach(input => {
-                if (input.type === 'radio' && input.checked) isAnswered = true;
-                if (input.type === 'checkbox' && input.checked) isAnswered = true;
-                if ((input.type === 'text' || input.tagName === 'TEXTAREA') && input.value.trim().length > 0) isAnswered = true;
-                if (input.type === 'file' && input.files.length > 0) isAnswered = true;
-            });
-            // If Q10 check checkboxes OR file
-            if (qNum === "10" && (isAnswered || document.getElementById('company_file').files.length > 0)) {
-                isAnswered = true;
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('wizardForm');
+    const steps = document.querySelectorAll('.wizard-step');
+    const totalSteps = steps.length;
+    let currentStep = 1;
+
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const submitBtn = document.getElementById('submitBtn');
+    const stepCounter = document.getElementById('stepCounter');
+    const progressPct = document.getElementById('progressPct');
+    const wizardProgress = document.getElementById('wizardProgress');
+    const stepHint = document.getElementById('stepHint');
+
+    const HINTS = [
+        "Your business name helps personalise the report",
+        "Describe your offering honestly — vague answers = vague insights",
+        "Click your revenue range to continue",
+        "Be honest — the AI diagnoses root causes, not symptoms",
+        "Select all channels you actively use",
+        "Specific context = dramatically better recommendations",
+        "Your goal anchors the AI's entire recommendation engine",
+        "Upload data for higher AI confidence scores"
+    ];
+
+    // LocalStorage Auto-Save
+    const autoSaveInputs = document.querySelectorAll('.auto-save');
+    
+    // Load saved data from localStorage
+    const savedData = JSON.parse(localStorage.getItem('mondayClarityOnboarding')) || {};
+    autoSaveInputs.forEach(input => {
+        const name = input.name;
+        if (savedData[name]) {
+            if (input.type === 'radio' || input.type === 'checkbox') {
+                if (Array.isArray(savedData[name])) {
+                    input.checked = savedData[name].includes(input.value);
+                } else {
+                    input.checked = (input.value === savedData[name]);
+                }
+                if (input.checked) input.closest('label').classList.add('selected');
+            } else {
+                if (!input.value) input.value = savedData[name];
             }
-            if (isAnswered) answered++;
+        }
+    });
+
+    function saveState() {
+        const data = {};
+        autoSaveInputs.forEach(input => {
+            if (input.type === 'radio' && input.checked) {
+                data[input.name] = input.value;
+            } else if (input.type === 'checkbox' && input.checked) {
+                if (!data[input.name]) data[input.name] = [];
+                data[input.name].push(input.value);
+            } else if (input.type === 'text' || input.tagName === 'TEXTAREA') {
+                data[input.name] = input.value;
+            }
         });
-        const pct = Math.round((answered / 10) * 100);
-        progressFill.style.width = pct + '%';
-        progressText.textContent = answered + ' of 10 completed';
+        localStorage.setItem('mondayClarityOnboarding', JSON.stringify(data));
     }
 
-    form.addEventListener('input', updateProgress);
-    form.addEventListener('change', updateProgress);
-    updateProgress();
+    form.addEventListener('input', saveState);
+    form.addEventListener('change', saveState);
 
-    // ── Toggle radio card selection ──────────────────────
+    // Clear state on successful submission
+    form.addEventListener('submit', () => {
+        localStorage.removeItem('mondayClarityOnboarding');
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Analyzing...';
+        submitBtn.disabled = true;
+    });
+
+    // Navigation Logic
+    function showStep(stepNum) {
+        steps.forEach(step => {
+            step.classList.remove('active');
+            if (parseInt(step.dataset.step) === stepNum) {
+                step.classList.add('active');
+            }
+        });
+
+        // Update dots
+        document.querySelectorAll('.step-dot').forEach((dot, idx) => {
+            dot.classList.remove('active', 'completed');
+            if (idx + 1 < stepNum) dot.classList.add('completed');
+            if (idx + 1 === stepNum) dot.classList.add('active');
+            dot.style.background = idx + 1 < stepNum ? 'var(--color-success)' : idx + 1 === stepNum ? 'var(--color-primary)' : 'var(--border-color)';
+        });
+
+        // Update buttons
+        prevBtn.style.visibility = stepNum === 1 ? 'hidden' : 'visible';
+        if (stepNum === totalSteps) {
+            nextBtn.classList.add('d-none');
+            submitBtn.classList.remove('d-none');
+        } else {
+            nextBtn.classList.remove('d-none');
+            submitBtn.classList.add('d-none');
+        }
+
+        // Update progress
+        stepCounter.textContent = `Step ${stepNum} of ${totalSteps}`;
+        const pct = Math.round((stepNum / totalSteps) * 100);
+        progressPct.textContent = `${pct}%`;
+        wizardProgress.style.width = `${pct}%`;
+        stepHint.textContent = HINTS[stepNum - 1] || '';
+    }
+
+    function validateStep(stepNum) {
+        const currentStepEl = document.querySelector(`.wizard-step[data-step="${stepNum}"]`);
+        const requiredInputs = currentStepEl.querySelectorAll('[required]');
+        let isValid = true;
+        
+        requiredInputs.forEach(input => {
+            if (input.type === 'radio') {
+                const groupName = input.name;
+                const checked = currentStepEl.querySelector(`input[name="${groupName}"]:checked`);
+                if (!checked) isValid = false;
+            } else if (!input.value.trim()) {
+                isValid = false;
+                input.style.borderColor = 'var(--color-danger)';
+                input.style.boxShadow = '0 0 0 1px var(--color-danger)';
+                setTimeout(() => {
+                    input.style.borderColor = '';
+                    input.style.boxShadow = '';
+                }, 2000);
+            }
+        });
+        
+        return isValid;
+    }
+
+    nextBtn.addEventListener('click', () => {
+        if (validateStep(currentStep)) {
+            currentStep++;
+            showStep(currentStep);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    });
+
+    prevBtn.addEventListener('click', () => {
+        if (currentStep > 1) {
+            currentStep--;
+            showStep(currentStep);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    });
+
+    // Handle enter key to advance
+    form.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
+            e.preventDefault();
+            if (currentStep < totalSteps) {
+                nextBtn.click();
+            } else {
+                submitBtn.click();
+            }
+        }
+    });
+
+    // Auto-advance on specific radio clicks
+    document.querySelectorAll('.auto-advance').forEach(radio => {
+        radio.addEventListener('change', () => {
+            setTimeout(() => {
+                if (validateStep(currentStep) && currentStep < totalSteps) {
+                    currentStep++;
+                    showStep(currentStep);
+                }
+            }, 350);
+        });
+    });
+
+    // Radio styles
     document.querySelectorAll('.radio-card').forEach(card => {
-        card.addEventListener('click', function() {
+        card.addEventListener('click', function(e) {
+            if (e.target.tagName === 'INPUT') return;
             const radio = this.querySelector('input[type="radio"]');
             const name = radio.name;
             document.querySelectorAll(`input[name="${name}"]`).forEach(r => {
@@ -526,25 +673,22 @@ document.addEventListener('DOMContentLoaded', function() {
             });
             radio.checked = true;
             this.classList.add('selected');
-            updateProgress();
+            saveState();
         });
     });
 
-    // ── Toggle checkbox card selection ───────────────────
+    // Checkbox styles
     document.querySelectorAll('.checkbox-card').forEach(card => {
         card.addEventListener('click', function(e) {
-            // Prevent double firing if clicking directly on the input
-            if (e.target.tagName !== 'INPUT') {
-                const cb = this.querySelector('input[type="checkbox"]');
-                cb.checked = !cb.checked;
-            }
+            if (e.target.tagName === 'INPUT') return;
             const cb = this.querySelector('input[type="checkbox"]');
+            cb.checked = !cb.checked;
             this.classList.toggle('selected', cb.checked);
-            updateProgress();
+            saveState();
         });
     });
 
-    // ── Drag and Drop File Upload ────────────────────────
+    // Drag and Drop File Upload
     const uploadZone = document.getElementById('uploadZone');
     const fileInput = document.getElementById('company_file');
     const fileInfo = document.getElementById('fileInfo');
@@ -552,13 +696,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const removeFileBtn = document.getElementById('removeFile');
 
     ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-        uploadZone.addEventListener(eventName, preventDefaults, false);
+        uploadZone.addEventListener(eventName, e => {
+            e.preventDefault();
+            e.stopPropagation();
+        }, false);
     });
-
-    function preventDefaults(e) {
-        e.preventDefault();
-        e.stopPropagation();
-    }
 
     ['dragenter', 'dragover'].forEach(eventName => {
         uploadZone.addEventListener(eventName, () => uploadZone.classList.add('dragover'), false);
@@ -568,16 +710,13 @@ document.addEventListener('DOMContentLoaded', function() {
         uploadZone.addEventListener(eventName, () => uploadZone.classList.remove('dragover'), false);
     });
 
-    uploadZone.addEventListener('drop', handleDrop, false);
-
-    function handleDrop(e) {
+    uploadZone.addEventListener('drop', e => {
         const dt = e.dataTransfer;
-        const files = dt.files;
-        if (files.length > 0) {
-            fileInput.files = files;
+        if (dt.files.length > 0) {
+            fileInput.files = dt.files;
             updateFileInfo();
         }
-    }
+    }, false);
 
     fileInput.addEventListener('change', updateFileInfo);
 
@@ -585,9 +724,10 @@ document.addEventListener('DOMContentLoaded', function() {
         if (fileInput.files.length > 0) {
             fileName.textContent = fileInput.files[0].name;
             fileInfo.classList.remove('d-none');
-            updateProgress();
+            fileInfo.classList.add('d-inline-flex');
         } else {
             fileInfo.classList.add('d-none');
+            fileInfo.classList.remove('d-inline-flex');
         }
     }
 
@@ -595,15 +735,55 @@ document.addEventListener('DOMContentLoaded', function() {
         e.stopPropagation();
         fileInput.value = '';
         updateFileInfo();
-        updateProgress();
     });
 
-    // Submit button loading state
-    form.addEventListener('submit', function() {
-        const btn = document.getElementById('submitBtn');
-        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Processing...';
-        btn.disabled = true;
+    // Fill Sample Data Button
+    document.getElementById('fillSampleBtn').addEventListener('click', () => {
+        // Text inputs
+        ['business_name', 'industry', 'products_services', 'ideal_customer', 'recent_change', 'decision_needed', 'success_outcome'].forEach(name => {
+            const el = document.querySelector(`[name="${name}"]`);
+            if (el && !el.value) el.value = SAMPLE_DATA[name];
+        });
+        // Revenue range radio
+        const rrRadios = document.querySelectorAll('input[name="revenue_range"]');
+        rrRadios.forEach(r => {
+            if (r.value === SAMPLE_DATA.revenue_range) {
+                r.checked = true;
+                r.closest('.radio-card').classList.add('selected');
+            }
+        });
+        // Revenue status radio
+        const rsRadios = document.querySelectorAll('input[name="revenue_status"]');
+        rsRadios.forEach(r => {
+            if (r.value === SAMPLE_DATA.revenue_status) {
+                r.checked = true;
+                r.closest('.radio-card').classList.add('selected');
+            }
+        });
+        saveState();
+
+        // Visual feedback
+        const btn = document.getElementById('fillSampleBtn');
+        btn.innerHTML = '<i class="bi bi-check2 me-1"></i> Sample Applied!';
+        btn.style.borderColor = 'var(--color-success)';
+        btn.style.color = 'var(--color-success)';
+        setTimeout(() => {
+            btn.innerHTML = '<i class="bi bi-magic me-1"></i> Fill Sample';
+            btn.style.borderColor = '';
+            btn.style.color = '';
+        }, 2500);
     });
+
+    // Initialize
+    showStep(currentStep);
 });
+
+// Outcome chips helper
+function setOutcome(text) {
+    const textarea = document.getElementById('success_outcome');
+    textarea.value = text;
+    textarea.dispatchEvent(new Event('input'));
+    textarea.focus();
+}
 </script>
 {% endblock %}

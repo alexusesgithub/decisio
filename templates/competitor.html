@@ -1,0 +1,214 @@
+{% extends 'base.html' %}
+{% block title %}Competitor Intelligence{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column gap-5">
+
+    <!-- Page Header -->
+    <div class="d-flex align-items-center justify-content-between mb-4 pb-4 border-bottom">
+        <div>
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <div style="width: 40px; height: 40px; border-radius: var(--radius-md); background: rgba(220,38,38,0.1); color: var(--color-danger); display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                    <i class="bi bi-crosshair"></i>
+                </div>
+                <h1 class="text-h2 m-0">Competitor Intelligence</h1>
+            </div>
+            <p class="text-caption text-secondary">Analyze competitor strengths, weaknesses, and uncover strategic gaps in the market.</p>
+        </div>
+        
+        <!-- Action Button to show form if result exists -->
+        {% if comp_result %}
+        <div>
+            <button class="btn btn-outline" onclick="document.getElementById('competitorForm').classList.toggle('d-none')">
+                <i class="bi bi-search"></i> New Analysis
+            </button>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Input Form -->
+    <div id="competitorForm" class="card {% if comp_result %}d-none{% endif %}">
+        <h3 class="text-h3 color-heading mb-4">Run Competitive Analysis</h3>
+        <form method="POST" action="{{ url_for('competitor') }}">
+            <div class="grid grid-2 gap-4">
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2" style="font-weight: 600;">Competitor Name *</label>
+                    <input type="text" name="competitor_name" class="form-control" placeholder="e.g. Acme Corp" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2" style="font-weight: 600;">Website</label>
+                    <input type="text" name="competitor_website" class="form-control" placeholder="e.g. acme.com">
+                </div>
+                <div class="form-group col-12">
+                    <label class="form-label color-heading mb-2" style="font-weight: 600;">Industry (Optional)</label>
+                    <input type="text" name="competitor_industry" class="form-control" placeholder="Will default to your industry if left blank">
+                </div>
+            </div>
+            <div class="mt-4 d-flex justify-content-end">
+                <button type="submit" class="btn btn-primary d-flex align-items-center gap-2">
+                    <i class="bi bi-cpu"></i> Generate Intelligence Report
+                </button>
+            </div>
+        </form>
+    </div>
+
+    {% if comp_result and comp_result.success %}
+    
+    <!-- Header Strip -->
+    <div class="grid grid-3 gap-4">
+        <div class="card card-sm d-flex align-items-center gap-3">
+            <div style="width: 48px; height: 48px; border-radius: 50%; background: var(--bg-main); color: var(--color-heading); display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                <i class="bi bi-building"></i>
+            </div>
+            <div>
+                <div class="text-tiny text-uppercase text-secondary" style="font-weight: 700; letter-spacing: 0.05em;">Target Profile</div>
+                <div class="text-body color-heading" style="font-weight: 600;">{{ comp_result.overview.name }}</div>
+            </div>
+        </div>
+        
+        <div class="card card-sm d-flex align-items-center gap-3">
+            <div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(37,99,235,0.1); color: var(--color-primary); display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                <i class="bi bi-geo-alt"></i>
+            </div>
+            <div>
+                <div class="text-tiny text-uppercase text-secondary" style="font-weight: 700; letter-spacing: 0.05em;">Classification</div>
+                <div class="text-body color-heading" style="font-weight: 600;">{{ comp_result.overview.type }}</div>
+            </div>
+        </div>
+        
+        <div class="card card-sm d-flex align-items-center gap-3">
+            {% set conf = comp_result.confidence %}
+            <div style="width: 48px; height: 48px; border-radius: 50%; background: {% if conf >= 80 %}rgba(34,197,94,0.1){% elif conf >= 50 %}rgba(245,158,11,0.1){% else %}rgba(239,68,68,0.1){% endif %}; color: {% if conf >= 80 %}var(--color-success){% elif conf >= 50 %}var(--color-warning){% else %}var(--color-danger){% endif %}; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                <i class="bi bi-shield-check"></i>
+            </div>
+            <div>
+                <div class="text-tiny text-uppercase text-secondary" style="font-weight: 700; letter-spacing: 0.05em;">AI Confidence</div>
+                <div class="text-body color-heading" style="font-weight: 600;">{{ conf }}% Reliable</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- SWOT & Strategies -->
+    <div class="grid grid-3 gap-5">
+        
+        <!-- Left Col -->
+        <div class="col-2 d-flex flex-column gap-4">
+            <div class="card p-0 overflow-hidden">
+                <div class="p-4 border-bottom d-flex align-items-center gap-3" style="background: rgba(220,38,38,0.05);">
+                    <i class="bi bi-binoculars color-danger" style="font-size: 24px;"></i>
+                    <h2 class="text-h3 color-heading mb-0">SWOT Analysis</h2>
+                </div>
+                
+                <div class="grid grid-2 p-0" style="margin: 0; background: var(--bg-main);">
+                    <!-- Strengths -->
+                    <div class="p-4 border-bottom border-right" style="border-right: 1px solid var(--border-color);">
+                        <h4 class="text-h4 text-success mb-3"><i class="bi bi-arrow-up-right me-2"></i>Strengths</h4>
+                        <ul class="text-caption color-heading mb-0" style="padding-left: 20px;">
+                            {% for s in comp_result.swot.strengths %}
+                            <li class="mb-2">{{ s }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    <!-- Weaknesses -->
+                    <div class="p-4 border-bottom">
+                        <h4 class="text-h4 text-danger mb-3"><i class="bi bi-arrow-down-right me-2"></i>Weaknesses</h4>
+                        <ul class="text-caption color-heading mb-0" style="padding-left: 20px;">
+                            {% for w in comp_result.swot.weaknesses %}
+                            <li class="mb-2">{{ w }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    <!-- Opportunities -->
+                    <div class="p-4 border-right" style="border-right: 1px solid var(--border-color);">
+                        <h4 class="text-h4 text-primary mb-3"><i class="bi bi-lightbulb me-2"></i>Opportunities</h4>
+                        <ul class="text-caption color-heading mb-0" style="padding-left: 20px;">
+                            {% for o in comp_result.swot.opportunities %}
+                            <li class="mb-2">{{ o }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    <!-- Threats -->
+                    <div class="p-4">
+                        <h4 class="text-h4 text-warning mb-3"><i class="bi bi-exclamation-triangle me-2"></i>Threats</h4>
+                        <ul class="text-caption color-heading mb-0" style="padding-left: 20px;">
+                            {% for t in comp_result.swot.threats %}
+                            <li class="mb-2">{{ t }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card p-4" style="background: rgba(37,99,235,0.02); border-color: rgba(37,99,235,0.2);">
+                <h3 class="text-h3 color-primary mb-4"><i class="bi bi-flag-fill me-2"></i>Recommended Counter Strategies</h3>
+                <div class="d-flex flex-column gap-3">
+                    {% for strat in comp_result.counter_strategies %}
+                    <div class="d-flex align-items-start gap-3 p-3 rounded" style="background: var(--bg-card);">
+                        <div style="margin-top: 2px; color: var(--color-primary);"><i class="bi bi-check-circle-fill"></i></div>
+                        <div class="text-body color-heading" style="font-weight: 500;">{{ strat }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- Right Col -->
+        <div class="col-1 d-flex flex-column gap-4">
+            
+            <div class="card p-4 h-100">
+                <h3 class="text-h4 color-heading mb-3">Product Matrix</h3>
+                <ul class="text-caption color-heading mb-4" style="padding-left: 20px;">
+                    {% for p in comp_result.products %}
+                    <li class="mb-2">{{ p }}</li>
+                    {% endfor %}
+                </ul>
+                
+                <h3 class="text-h4 color-heading mb-3">Pricing Strategy</h3>
+                <p class="text-caption color-heading mb-4">{{ comp_result.pricing_strategy }}</p>
+                
+                <h3 class="text-h4 color-heading mb-3">Digital Presence</h3>
+                <div class="d-flex flex-column gap-2 mb-4">
+                    <div class="text-caption color-heading"><strong>SEO:</strong> {{ comp_result.digital_presence.seo_snapshot }}</div>
+                    <div class="text-caption color-heading"><strong>Content:</strong> {{ comp_result.digital_presence.content_strategy }}</div>
+                    <div class="text-caption color-heading"><strong>Social:</strong> {{ comp_result.digital_presence.social_media }}</div>
+                </div>
+                
+                <h3 class="text-h4 color-heading mb-3">Customer Sentiment</h3>
+                <div class="p-3 rounded" style="background: var(--bg-main); border-left: 3px solid var(--color-warning);">
+                    <p class="text-caption color-heading mb-0" style="font-style: italic;">"{{ comp_result.customer_reviews }}"</p>
+                </div>
+                
+                <hr class="my-4" style="border-color: var(--border-color);">
+                <div class="text-tiny text-secondary">
+                    <strong>Evidence Sources:</strong>
+                    <ul class="mb-0 mt-1" style="padding-left: 16px;">
+                        {% for src in comp_result.evidence_sources %}
+                        <li>{{ src }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+    
+    {% endif %}
+
+    <!-- Quick Actions -->
+    <section class="mt-4 pt-4 border-top">
+        <h3 class="text-h4 color-heading mb-4">Quick Actions</h3>
+        <div class="d-flex flex-wrap gap-3">
+            <a href="{{ url_for('intake') }}" class="btn btn-outline d-flex align-items-center gap-2">
+                <i class="bi bi-activity text-primary"></i> Run New Diagnosis
+            </a>
+            <a href="{{ url_for('predict') }}" class="btn btn-outline d-flex align-items-center gap-2">
+                <i class="bi bi-magic text-purple" style="color: #9333EA;"></i> Prediction Engine
+            </a>
+            <a href="{{ url_for('report') }}" class="btn btn-outline d-flex align-items-center gap-2">
+                <i class="bi bi-file-earmark-text text-success"></i> Export Report
+            </a>
+        </div>
+    </section>
+
+</div>
+{% endblock %}

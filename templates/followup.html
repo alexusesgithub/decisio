@@ -1,204 +1,560 @@
 {% extends 'base.html' %}
 
+{% block title %}Live Investigation{% endblock %}
+
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-xl-8 col-lg-10">
 
-        <!-- Page Header -->
-        <div class="mb-32px">
-            <h1 class="h-subheading mb-8px">Analysis Engine: Follow-up Questions</h1>
-            <p class="t-body">Based on your initial answers, our AI needs a bit more context to ensure a highly accurate diagnosis.</p>
+<!-- ── Page Header ──────────────────────────────────────────────────── -->
+<div class="card p-4 mb-5 border-left-primary" style="border-left: 4px solid var(--color-primary);">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-4">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <div class="ai-pulse-dot"></div>
+                <span class="text-tiny text-secondary text-uppercase" style="letter-spacing: 0.08em; font-weight: 700;">Live Investigation</span>
+            </div>
+            <h1 class="text-h2 mb-0 color-heading">
+                AI Business Investigation
+                {% if dashboard_data.business_name %} — <span class="color-primary">{{ dashboard_data.business_name }}</span>{% endif %}
+            </h1>
         </div>
-
-        <!-- Confidence Score Indicator -->
-        <div class="b2b-card mb-32px">
-            <div class="d-flex justify-content-between align-items-center mb-16px">
-                <div>
-                    <div class="card-header-sm">Analysis Confidence Score</div>
-                    <div class="t-muted mt-1" style="font-size: 13px;">Current readiness for full business diagnosis</div>
-                </div>
-                <div class="key-value" style="color: {% if confidence.score >= 65 %}var(--success-color){% elif confidence.score >= 40 %}var(--warning-color){% else %}var(--danger-color){% endif %}; font-size: 28px;">
-                    {{ confidence.score }}%
-                </div>
+        <div class="d-flex align-items-center gap-5">
+            <div class="text-center">
+                <div class="text-tiny text-secondary text-uppercase" style="letter-spacing: 0.06em; margin-bottom: 4px; font-weight: 600;">Evidence</div>
+                <div class="text-h3 color-primary">{{ dashboard_data.evidence_count }}</div>
             </div>
-            
-            <div class="score-bar-track mb-3">
-                <div class="score-bar-fill" style="width: {{ confidence.score }}%; background: {% if confidence.score >= 65 %}var(--success-color){% elif confidence.score >= 40 %}var(--warning-color){% else %}var(--danger-color){% endif %}; transition: width 1s ease;"></div>
+            <div class="text-center">
+                <div class="text-tiny text-secondary text-uppercase" style="letter-spacing: 0.06em; margin-bottom: 4px; font-weight: 600;">Rounds</div>
+                <div class="text-h3 color-heading">{{ dashboard_data.questions_asked }}</div>
             </div>
-            
-            <div class="row mt-3">
-                <div class="col-md-6">
-                    {% if confidence.strengths %}
-                    <div class="t-small fw-bold text-success mb-2"><i class="bi bi-check-circle me-1"></i> Data Strengths:</div>
-                    <ul class="t-muted ps-3 mb-0" style="font-size: 12px;">
-                        {% for s in confidence.strengths %}
-                        <li>{{ s }}</li>
-                        {% endfor %}
-                    </ul>
-                    {% endif %}
-                </div>
-                <div class="col-md-6 mt-3 mt-md-0">
-                    {% if confidence.gaps %}
-                    <div class="t-small fw-bold text-warning mb-2"><i class="bi bi-exclamation-triangle me-1"></i> Missing Context:</div>
-                    <ul class="t-muted ps-3 mb-0" style="font-size: 12px;">
-                        {% for g in confidence.gaps %}
-                        <li>{{ g }}</li>
-                        {% endfor %}
-                    </ul>
-                    {% endif %}
+            <div class="text-center">
+                <div class="text-tiny text-secondary text-uppercase" style="letter-spacing: 0.06em; margin-bottom: 4px; font-weight: 600;">Decision Confidence</div>
+                <div class="text-h3" style="color: {% if dashboard_data.decision_confidence >= 90 %}var(--color-success){% elif dashboard_data.decision_confidence >= 60 %}var(--color-warning){% else %}var(--color-primary){% endif %};">
+                    {{ dashboard_data.decision_confidence }}%
                 </div>
             </div>
         </div>
-
-        {% if parsed_file and parsed_file.success %}
-        <div class="alert alert-success mb-32px d-flex align-items-center">
-            <i class="bi bi-file-earmark-excel fs-4 me-3"></i>
-            <div>
-                <strong>Data Successfully Loaded</strong><br>
-                Parsed {{ parsed_file.row_count }} rows of data containing metrics for: {{ parsed_file.categories_found | join(', ') | title }}.
-            </div>
-        </div>
-        {% endif %}
-
-        <!-- Questions Form -->
-        {% if questions %}
-        <form method="POST" action="{{ url_for('followup_submit') }}" id="followupForm">
-            
-            <div class="form-section">
-                <div class="form-section-label">
-                    <span class="section-badge"><i class="bi bi-robot"></i></span> New Questions Based on Your Answers
-                </div>
-
-                {% for q in questions %}
-                <div class="form-group mb-24px">
-                    <label class="form-label" for="{{ q.id }}">{{ q.text }}</label>
-                    <p class="form-hint"><i class="bi bi-info-circle me-1"></i> Why we're asking: {{ q.why }}</p>
-                    
-                    {% if q.type == 'select' %}
-                    <select class="form-select form-control-custom mt-2" name="{{ q.id }}" id="{{ q.id }}" required>
-                        <option value="" disabled selected>Choose an option...</option>
-                        {% for opt in q.options %}
-                        <option value="{{ opt }}">{{ opt }}</option>
-                        {% endfor %}
-                    </select>
-                    {% elif q.type == 'textarea' %}
-                    <textarea class="form-control-custom mt-2" name="{{ q.id }}" id="{{ q.id }}" rows="2" placeholder="{{ q.placeholder }}" required></textarea>
-                    {% endif %}
-                </div>
-                {% endfor %}
-            </div>
-
-            <div class="d-flex justify-content-between align-items-center mt-32px pb-32px">
-                <button type="submit" name="action" value="generate_report" class="btn btn-outline" {% if not can_generate %}disabled title="Need more answers to generate report"{% endif %}>
-                    Skip & Generate Report Now
-                </button>
-                <button type="submit" name="action" value="continue" class="btn btn-primary btn-lg d-flex align-items-center gap-8px" id="submitBtn">
-                    Submit Answers
-                    <i class="bi bi-arrow-right"></i>
-                </button>
-            </div>
-
-        </form>
-        {% else %}
-        
-        <!-- Target Confidence Reached -->
-        <div class="form-section text-center py-5">
-            <i class="bi bi-check-circle-fill text-success" style="font-size: 48px;"></i>
-            <h2 class="h-subheading mt-3 mb-2">Sufficient Data Collected</h2>
-            <p class="t-body mb-4">The AI now has enough context to generate a highly accurate behavioral business analysis.</p>
-            
-            <form method="POST" action="{{ url_for('followup_submit') }}">
-                <button type="submit" name="action" value="generate_report" class="btn btn-primary btn-lg">
-                    <i class="bi bi-cpu me-2"></i> Generate My Report
-                </button>
-            </form>
-        </div>
-        
-        {% endif %}
-
     </div>
 </div>
 
+<div class="grid grid-container">
+
+    <!-- ════════════════════════════════════════════════════════════════════
+         LEFT COLUMN: AI Consultant Interview Panel
+    ═══════════════════════════════════════════════════════════════════════ -->
+    <div class="col-lg-4">
+        <div style="position: sticky; top: 80px;">
+
+            <!-- Current Investigation Focus -->
+            <div class="card p-4 mb-4" style="border-left: 4px solid var(--color-primary);">
+                <div class="text-tiny text-secondary text-uppercase mb-2" style="letter-spacing: 0.1em; font-weight: 700;">Currently Investigating</div>
+                <div class="text-body color-heading mb-1" style="font-weight: 600;">{{ dashboard_data.investigation_focus }}</div>
+                <div class="text-caption text-secondary" style="line-height: 1.5;">{{ dashboard_data.investigation_reason[:100] }}{% if dashboard_data.investigation_reason|length > 100 %}...{% endif %}</div>
+                {% if dashboard_data.next_question %}
+                <div class="mt-3 d-flex align-items-center gap-2 text-caption color-success" style="font-weight: 600;">
+                    <i class="bi bi-graph-up-arrow"></i>
+                    Expected gain: {{ dashboard_data.next_question.get('expected_confidence_gain', '+10%') }}
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- ── Question Card ─── -->
+            <div class="card p-0" style="border-top: 4px solid var(--color-primary); overflow: hidden;">
+                <div class="p-4 border-bottom">
+                    <div class="d-flex align-items-center gap-3 mb-4">
+                        <div style="width: 36px; height: 36px; background: var(--bg-main); border: 1px solid var(--border-color); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--color-primary);">
+                            <i class="bi bi-robot"></i>
+                        </div>
+                        <div>
+                            <div class="text-body color-heading" style="font-weight: 600;">AI Business Investigator</div>
+                            <div class="text-tiny text-secondary">{{ dashboard_data.industry or 'Business' }} Analysis</div>
+                        </div>
+                    </div>
+
+                    {% if dashboard_data.decision_confidence >= 90 or not dashboard_data.next_question %}
+                        <!-- ── Complete state ── -->
+                        <div class="p-3 mb-4" style="background: rgba(22,163,74,0.05); border: 1px solid rgba(22,163,74,0.2); border-radius: var(--radius-md);">
+                            <div class="d-flex align-items-start gap-3">
+                                <i class="bi bi-check-circle-fill color-success mt-1" style="font-size: 20px;"></i>
+                                <div>
+                                    <div class="text-body color-success mb-1" style="font-weight: 600;">Investigation Complete</div>
+                                    <p class="text-caption text-secondary mb-0">I have collected sufficient evidence to generate your strategic diagnosis with {{ dashboard_data.decision_confidence }}% decision confidence.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <form action="{{ url_for('followup') }}" method="POST">
+                            <input type="hidden" name="action" value="generate_report">
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="bi bi-file-earmark-bar-graph-fill"></i> Generate Strategy Report
+                            </button>
+                        </form>
+
+                    {% else %}
+                        <!-- ── Active question form ── -->
+                        <form action="{{ url_for('followup') }}" method="POST" id="questionForm">
+                            <input type="hidden" name="action" value="continue">
+                            <input type="hidden" name="question_id" value="{{ dashboard_data.next_question.id }}">
+
+                            <!-- Target domain badge -->
+                            <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+                                <span class="badge badge-primary">{{ dashboard_data.next_question.target_category }}</span>
+                                <span class="text-tiny text-secondary">→ {{ dashboard_data.next_question.target_metric }}</span>
+                            </div>
+
+                            <!-- Question text -->
+                            <label class="form-label color-heading" style="font-size: 18px; font-weight: 600; line-height: 1.5; margin-bottom: 16px;">
+                                {{ dashboard_data.next_question.text }}
+                            </label>
+
+                            <!-- Why we're asking -->
+                            <div class="d-flex align-items-start gap-2 p-3 mb-4" style="background: rgba(37,99,235,0.05); border: 1px solid rgba(37,99,235,0.15); border-radius: var(--radius-sm);">
+                                <i class="bi bi-diagram-3-fill color-primary mt-1"></i>
+                                <div class="text-caption color-primary">
+                                    <strong style="font-weight: 600;">Why this matters:</strong> {{ dashboard_data.next_question.why }}
+                                </div>
+                            </div>
+
+                            <!-- Answer input -->
+                            {% if dashboard_data.next_question.type == 'select' %}
+                                <div class="d-flex flex-column gap-2 mb-4">
+                                    {% for opt in dashboard_data.next_question.options %}
+                                    <label class="q-radio-card">
+                                        <input type="radio" name="answer_text" value="{{ opt }}" required>
+                                        <span>{{ opt }}</span>
+                                    </label>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <textarea
+                                    name="answer_text"
+                                    class="form-control mb-4"
+                                    rows="4"
+                                    placeholder="{{ dashboard_data.next_question.get('placeholder', 'Share what you know...') }}"
+                                    required
+                                ></textarea>
+                            {% endif %}
+
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="bi bi-send-fill"></i> Submit Evidence
+                            </button>
+                        </form>
+
+                        <!-- Skip option -->
+                        <div class="text-center mt-3">
+                            <form action="{{ url_for('followup') }}" method="POST" style="display: inline;">
+                                <input type="hidden" name="action" value="generate_report">
+                                <button type="submit" class="btn-link-muted">
+                                    Skip to Report ({{ dashboard_data.decision_confidence }}% confidence)
+                                </button>
+                            </form>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Stats bar -->
+                <div class="d-flex justify-content-around p-3" style="background: var(--bg-main);">
+                    <div class="text-center">
+                        <div class="text-h4 color-primary">{{ dashboard_data.questions_asked }}</div>
+                        <div class="text-tiny text-secondary text-uppercase" style="letter-spacing: 0.05em; font-weight: 600;">Rounds</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-h4 color-success">{{ dashboard_data.evidence_count }}</div>
+                        <div class="text-tiny text-secondary text-uppercase" style="letter-spacing: 0.05em; font-weight: 600;">Evidence</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-h4 color-warning">{{ dashboard_data.hypothesis_count }}</div>
+                        <div class="text-tiny text-secondary text-uppercase" style="letter-spacing: 0.05em; font-weight: 600;">Hypotheses</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-h4 color-danger">{{ dashboard_data.contradictions|length }}</div>
+                        <div class="text-tiny text-secondary text-uppercase" style="letter-spacing: 0.05em; font-weight: 600;">Conflicts</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Investigation Feed -->
+            <div class="card p-0 mt-4" style="max-height: 280px; overflow-y: auto;">
+                <div class="p-3 border-bottom" style="background: var(--bg-main); position: sticky; top: 0;">
+                    <div class="text-tiny text-secondary text-uppercase" style="font-weight: 600; letter-spacing: 0.08em;">
+                        <i class="bi bi-activity me-2"></i>Live Investigation Feed
+                    </div>
+                </div>
+                <div class="p-3">
+                    {% if dashboard_data.feed %}
+                        <div class="d-flex flex-column gap-2">
+                            {% for event in dashboard_data.feed %}
+                            <div class="d-flex align-items-start gap-2 p-2 rounded" style="background: var(--bg-main);">
+                                <span class="text-caption" style="margin-top: 1px; color: {% if event.category == 'evidence' %}var(--color-success){% elif event.category == 'hypothesis' %}var(--color-primary){% elif event.category == 'contradiction' %}var(--color-danger){% elif event.category == 'opportunity' %}var(--color-warning){% else %}var(--text-secondary){% endif %};">{{ event.icon }}</span>
+                                <span class="text-caption color-heading flex-1" style="line-height: 1.4;">{{ event.text }}</span>
+                                {% if event.delta %}<span class="text-caption color-success" style="font-weight: 700; flex-shrink: 0;">{{ event.delta }}</span>{% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-caption text-secondary mb-0">Investigation starting...</p>
+                    {% endif %}
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════════════
+         RIGHT COLUMN: Live Business Intelligence Dashboard
+    ═══════════════════════════════════════════════════════════════════════ -->
+    <div class="col-lg-8">
+        <div class="d-flex flex-column gap-5">
+
+            <!-- ── Decision Confidence Bar ── -->
+            <div class="card" style="border-top: 4px solid {% if dashboard_data.decision_confidence >= 90 %}var(--color-success){% elif dashboard_data.decision_confidence >= 60 %}var(--color-warning){% else %}var(--color-primary){% endif %};">
+                <div class="grid grid-12 align-items-center gap-4">
+                    <div class="col-5">
+                        <div class="text-tiny text-secondary text-uppercase mb-1" style="font-weight: 700; letter-spacing: 0.08em;">Decision Confidence</div>
+                        <div class="text-caption text-secondary">Target: 90% to finalize investigation</div>
+                    </div>
+                    <div class="col-7">
+                        <div class="d-flex align-items-center gap-4">
+                            <div class="flex-1">
+                                <div style="position: relative; height: 12px; background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden;">
+                                    <div style="height: 100%; border-radius: 6px; transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1); width: {{ dashboard_data.decision_confidence }}%; background: {% if dashboard_data.decision_confidence >= 90 %}var(--color-success){% elif dashboard_data.decision_confidence >= 60 %}var(--color-warning){% else %}var(--color-primary){% endif %};"></div>
+                                    <div style="position: absolute; top: 0; bottom: 0; left: 90%; width: 2px; background: rgba(0,0,0,0.1);"></div>
+                                </div>
+                                <div class="d-flex justify-content-between mt-1 text-tiny text-secondary">
+                                    <span>0%</span><span>90% threshold</span><span>100%</span>
+                                </div>
+                            </div>
+                            <div class="text-h1" style="min-width: 90px; text-align: right; color: {% if dashboard_data.decision_confidence >= 90 %}var(--color-success){% elif dashboard_data.decision_confidence >= 60 %}var(--color-warning){% else %}var(--color-primary){% endif %};">
+                                {{ dashboard_data.decision_confidence }}%
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── LIVE STRATEGIC DIAGNOSIS (DYNAMIC) ── -->
+            {% if results %}
+            <div class="card" style="border: 1px solid var(--color-primary); background: rgba(37,99,235,0.02);">
+                <div class="d-flex align-items-center justify-content-between mb-4">
+                    <div class="text-body color-heading" style="font-weight: 700;">
+                        <i class="bi bi-cpu color-primary me-2"></i> Live Strategic Diagnosis
+                    </div>
+                    <span class="badge badge-primary text-uppercase" style="letter-spacing: 0.1em; animation: pulse-ring 2s infinite;">Updates in Real-time</span>
+                </div>
+                
+                <div class="grid grid-2 gap-4">
+                    <!-- Top Decision -->
+                    <div class="p-4 bg-card" style="border-radius: var(--radius-md); border-left: 4px solid var(--color-primary); border-top: 1px solid var(--border-color); border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);">
+                        <div class="text-tiny text-secondary text-uppercase mb-2" style="font-weight: 700;">Top Priority Decision</div>
+                        <div class="text-h4 color-heading mb-2">Focus on <span class="color-primary">{{ results.top_area }}</span> first.</div>
+                        <div class="text-caption text-secondary" style="line-height: 1.5;">
+                            {{ results.ranked[0][1].diagnosis[:90] }}...
+                        </div>
+                    </div>
+                    
+                    <!-- What's Wrong -->
+                    <div class="p-4 bg-card" style="border-radius: var(--radius-md); border-left: 4px solid var(--color-danger); border-top: 1px solid var(--border-color); border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);">
+                        <div class="text-tiny text-secondary text-uppercase mb-2" style="font-weight: 700;">What's Wrong Right Now</div>
+                        {% if results.root_causes %}
+                        <div class="text-body color-danger mb-1" style="font-weight: 600; line-height: 1.4;">{{ results.root_causes[0].cause }}</div>
+                        <div class="text-caption text-secondary" style="line-height: 1.5;">{{ results.root_causes[0].explanation[:80] }}...</div>
+                        {% elif results.bottlenecks %}
+                        <div class="text-body color-danger mb-1" style="font-weight: 600; line-height: 1.4;">{{ results.bottlenecks[0].area }}</div>
+                        <div class="text-caption text-secondary" style="line-height: 1.5;">{{ results.bottlenecks[0].description[:80] }}...</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- 7-Day Roadmap (Monday Actions) -->
+                {% if results.monday_plan %}
+                <div class="mt-4 pt-4 border-top" style="border-style: dashed !important;">
+                    <div class="text-body color-heading mb-3" style="font-weight: 600;">
+                        <i class="bi bi-calendar-check color-success me-2"></i> Monday Morning Actions (7-Day Roadmap)
+                    </div>
+                    <div class="d-flex flex-column gap-3">
+                        {% for action in results.monday_plan[:3] %}
+                        <div class="d-flex align-items-start gap-3">
+                            <div style="width: 24px; height: 24px; border-radius: 50%; background: rgba(16,185,129,0.1); color: var(--color-success); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px;">{{ loop.index }}</div>
+                            <div>
+                                <div class="text-caption color-heading mb-1" style="font-weight: 600; line-height: 1.4;">{{ action.task }}</div>
+                                <div class="text-tiny text-secondary"><i class="bi bi-person me-1"></i>{{ action.owner }}</div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <!-- ── Domain Confidence Matrix ── -->
+            <div class="card">
+                <div class="d-flex align-items-center justify-content-between mb-4">
+                    <div class="text-body color-heading" style="font-weight: 600;">
+                        <i class="bi bi-grid-3x3-gap color-primary me-2"></i> Domain Confidence Matrix
+                    </div>
+                    <div class="text-caption text-secondary">Unknown domains need investigation</div>
+                </div>
+                <div class="grid grid-container" style="grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: var(--sp-3);">
+                    {% for domain, info in dashboard_data.domain_status.items() %}
+                    <div class="p-3" style="border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-main); transition: all 0.3s; {% if info.score < 20 %}border-color: rgba(148,163,184,0.5); box-shadow: 0 0 10px rgba(148,163,184,0.2);{% elif info.score < 50 %}border-color: rgba(220,38,38,0.3);{% elif info.score < 80 %}border-color: rgba(245,158,11,0.3);{% else %}border-color: rgba(22,163,74,0.3);{% endif %}">
+                        <div class="text-tiny text-secondary text-uppercase mb-1" style="font-weight: 700; letter-spacing: 0.05em;">{{ domain }}</div>
+                        <div class="text-h4 mb-1" style="color: {{ info.color }};">{{ info.score }}%</div>
+                        <div class="text-tiny text-uppercase mb-2" style="color: {{ info.color }}; font-weight: 600; letter-spacing: 0.05em;">{{ info.status }}</div>
+                        <div style="height: 4px; background: var(--border-color); border-radius: 2px; overflow: hidden;">
+                            <div style="width: {{ info.score }}%; height: 100%; background: {{ info.color }}; transition: width 0.5s ease;"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- ── Active Hypotheses ── -->
+            <div class="card">
+                <div class="d-flex align-items-center justify-content-between mb-4">
+                    <div class="text-body color-heading" style="font-weight: 600;">
+                        <i class="bi bi-lightbulb color-warning me-2"></i> Active Hypotheses
+                    </div>
+                    <div class="text-caption text-secondary">{{ dashboard_data.hypothesis_count }} total being evaluated</div>
+                </div>
+                {% if dashboard_data.active_hypotheses %}
+                    <div class="d-flex flex-column gap-3">
+                        {% for hyp in dashboard_data.active_hypotheses %}
+                        <div class="p-4" style="background: var(--bg-main); border-radius: var(--radius-md); border-left: 4px solid {{ hyp.color }}; border-top: 1px solid var(--border-color); border-right: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);">
+                            <div class="d-flex align-items-start justify-content-between gap-4 mb-3">
+                                <div>
+                                    <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                                        <span class="text-body color-heading" style="font-weight: 600;">{{ hyp.short_label }}</span>
+                                        <span class="badge" style="background: {{ hyp.color }}20; color: {{ hyp.color }};">{{ hyp.status }}</span>
+                                        <span class="badge {% if hyp.priority == 'High' %}badge-danger{% elif hyp.priority == 'Medium' %}badge-warning{% else %}badge-neutral{% endif %}">{{ hyp.priority }}</span>
+                                    </div>
+                                    <div class="text-caption text-secondary" style="line-height: 1.5;">{{ hyp.description[:120] }}{% if hyp.description|length > 120 %}...{% endif %}</div>
+                                </div>
+                                <div class="text-h3" style="color: {{ hyp.color }}; min-width: 70px; text-align: right;">
+                                    {{ hyp.confidence }}%
+                                </div>
+                            </div>
+                            <!-- Confidence bar -->
+                            <div style="background: var(--border-color); height: 4px; border-radius: 2px; margin-bottom: 12px; overflow: hidden;">
+                                <div style="width: {{ hyp.confidence }}%; height: 100%; background: {{ hyp.color }}; transition: width 0.5s ease;"></div>
+                            </div>
+                            <!-- Evidence chips -->
+                            {% if hyp.supporting_evidence or hyp.missing_evidence %}
+                            <div class="d-flex flex-wrap gap-2">
+                                {% for ev in hyp.supporting_evidence[:3] %}
+                                <span class="badge badge-success" style="font-weight: 500;">✓ {{ ev }}</span>
+                                {% endfor %}
+                                {% for miss in hyp.missing_evidence[:2] %}
+                                <span class="badge badge-danger" style="font-weight: 500;">? {{ miss }}</span>
+                                {% endfor %}
+                                {% if hyp.missing_count > 2 %}
+                                <span class="badge badge-neutral" style="font-weight: 500;">+{{ hyp.missing_count - 2 }} more needed</span>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-hourglass-split color-secondary d-block mb-3" style="font-size: 32px; opacity: 0.3;"></i>
+                        <div class="text-caption text-secondary">Building hypotheses from evidence...</div>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- ── Root Cause Chain + Opportunities (2 columns) ── -->
+            <div class="grid grid-2 gap-5">
+                <!-- Root Cause Chain -->
+                <div class="card">
+                    <div class="text-body color-heading mb-4" style="font-weight: 600;">
+                        <i class="bi bi-diagram-2 color-warning me-2"></i> Business Value Chain
+                    </div>
+                    <div class="d-flex flex-column gap-0">
+                        {% for node in dashboard_data.root_cause_chain %}
+                        <div class="d-flex align-items-center gap-3">
+                            <div style="width: 12px; height: 12px; border-radius: 50%; background: {% if node.has_evidence %}var(--color-primary){% else %}var(--bg-main){% endif %}; border: 2px solid {% if node.has_evidence %}var(--color-primary){% else %}var(--border-color){% endif %}; transition: all 0.3s; flex-shrink: 0;"></div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="text-caption" style="color: {% if node.has_evidence %}var(--text-heading){% else %}var(--text-secondary){% endif %}; font-weight: {% if node.has_evidence %}600{% else %}500{% endif %};">{{ node.name }}</span>
+                                {% if node.has_evidence %}
+                                <span class="badge badge-primary" style="padding: 2px 6px; border-radius: 10px;">{{ node.evidence_count }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% if not loop.last %}
+                        <div style="width: 2px; height: 16px; background: {% if node.has_evidence %}var(--color-primary){% else %}var(--border-color){% endif %}; margin-left: 5px; opacity: {% if node.has_evidence %}0.5{% else %}1{% endif %}; my-1"></div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Opportunities -->
+                <div class="card">
+                    <div class="text-body color-heading mb-4" style="font-weight: 600;">
+                        <i class="bi bi-bullseye color-success me-2"></i> Opportunities Discovered
+                    </div>
+                    {% if dashboard_data.opportunities %}
+                    <div class="d-flex flex-column gap-3">
+                        {% for opp in dashboard_data.opportunities %}
+                        <div class="p-3" style="background: rgba(22,163,74,0.05); border: 1px solid rgba(22,163,74,0.15); border-radius: var(--radius-md);">
+                            <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                                <div>
+                                    <div class="text-body color-heading mb-1" style="font-weight: 600;">{{ opp.title }}</div>
+                                    <div class="text-tiny text-secondary">{{ opp.category }} · {{ opp.timeframe }}</div>
+                                </div>
+                                <span class="badge" style="background: {{ opp.impact_color }}20; color: {{ opp.impact_color }};">{{ opp.impact }}</span>
+                            </div>
+                            <div class="text-caption text-secondary mb-2" style="line-height: 1.4;">{{ opp.description[:100] }}{% if opp.description|length > 100 %}...{% endif %}</div>
+                            <div class="text-caption color-success" style="font-weight: 600;">💰 {{ opp.roi }}</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="text-caption text-secondary">Scanning for opportunities...</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- ── Evidence Explorer + Behavioral + Contradictions ── -->
+            <div class="grid grid-container" style="grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-5);">
+
+                <!-- Evidence Explorer -->
+                <div class="card">
+                    <div class="text-tiny text-uppercase text-secondary mb-3" style="font-weight: 700; letter-spacing: 0.08em;">
+                        <i class="bi bi-database me-2"></i>Evidence ({{ dashboard_data.evidence_count }})
+                    </div>
+                    <div style="max-height: 300px; overflow-y: auto; padding-right: 8px;">
+                        {% if dashboard_data.evidence_items %}
+                            {% for ev in dashboard_data.evidence_items %}
+                            <div class="py-2 border-bottom">
+                                <div class="d-flex align-items-center gap-2 mb-1">
+                                    <div style="width: 6px; height: 6px; border-radius: 50%; background: {% if ev.source == 'excel' %}var(--color-success){% elif ev.source == 'intake' %}var(--color-primary){% else %}var(--color-warning){% endif %};"></div>
+                                    <span class="text-tiny text-secondary text-uppercase" style="letter-spacing: 0.05em;">{{ ev.category }} · {{ ev.source }}</span>
+                                </div>
+                                <div class="text-caption color-heading mb-1" style="font-weight: 600;">{{ ev.metric }}</div>
+                                <div class="text-tiny text-secondary mb-1" style="line-height: 1.4;">{{ ev.value[:60] }}{% if ev.value|length > 60 %}...{% endif %}</div>
+                                <div class="text-tiny text-secondary">{{ (ev.confidence * 100)|int }}% confidence</div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="text-caption text-secondary">No evidence collected yet.</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Contradictions -->
+                <div class="card" style="border-top: 4px solid {% if dashboard_data.contradictions %}var(--color-danger){% else %}var(--border-color){% endif %};">
+                    <div class="text-tiny text-uppercase mb-3" style="color: {% if dashboard_data.contradictions %}var(--color-danger){% else %}var(--text-secondary){% endif %}; font-weight: 700; letter-spacing: 0.08em;">
+                        <i class="bi bi-exclamation-triangle me-2"></i>Contradictions
+                    </div>
+                    {% if dashboard_data.contradictions %}
+                        <div class="d-flex flex-column gap-2">
+                            {% for con in dashboard_data.contradictions %}
+                            <div class="p-3" style="background: rgba(220,38,38,0.05); border-left: 3px solid var(--color-danger); border-radius: var(--radius-sm);">
+                                <div class="text-caption color-heading mb-1" style="font-weight: 600;">{{ con.metric }}</div>
+                                <div class="text-tiny text-secondary mb-2" style="line-height: 1.4;">{{ con.description }}</div>
+                                <div class="text-tiny text-secondary">Sources: {{ con.sources|join(', ') }}</div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="bi bi-shield-check color-success d-block mb-2" style="font-size: 24px;"></i>
+                            <div class="text-caption text-secondary">No data conflicts detected</div>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Behavioral Signals -->
+                <div class="card" style="border-top: 4px solid var(--color-primary);">
+                    <div class="text-tiny text-uppercase text-secondary mb-3" style="font-weight: 700; letter-spacing: 0.08em;">
+                        <i class="bi bi-person-lines-fill me-2"></i>Founder Psychology
+                    </div>
+                    {% if dashboard_data.behavioral_insights %}
+                        <div class="d-flex flex-column gap-2">
+                            {% for ins in dashboard_data.behavioral_insights %}
+                            <div class="p-3" style="background: rgba(37,99,235,0.05); border-left: 3px solid var(--color-primary); border-radius: var(--radius-sm);">
+                                <div class="text-caption color-heading mb-1" style="font-weight: 600;">{{ ins.marker }}</div>
+                                <div class="text-tiny color-primary mb-1">{{ ins.trait }}: {{ ins.value }}</div>
+                                <div class="text-tiny text-secondary" style="line-height: 1.4;">{{ ins.recommendation }}</div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="bi bi-person-circle color-secondary d-block mb-2" style="font-size: 24px; opacity: 0.3;"></i>
+                            <div class="text-caption text-secondary">Answer questions to reveal behavioral signals</div>
+                        </div>
+                    {% endif %}
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════════
+     STYLES
+═══════════════════════════════════════════════════════════════════════════ -->
 <style>
-/* Reusing intake styles */
-.form-section {
-    background: var(--card-color);
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-lg);
-    padding: var(--space-4);
-    margin-bottom: var(--space-3);
-}
-.form-section-label {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin-bottom: var(--space-4);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    border-bottom: 1px solid var(--border-color);
-    padding-bottom: 12px;
-}
-.section-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    background: rgba(37,99,235,0.1);
-    color: var(--primary-color);
+/* ── AI Pulse Indicator ───────────────────────────────────────────────────── */
+.ai-pulse-dot {
+    width: 8px; height: 8px;
+    background: var(--color-success);
     border-radius: 50%;
+    animation: pulse-ring 2s ease-in-out infinite;
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.7);
 }
-.form-control-custom {
-    width: 100%;
-    background: var(--surface-color);
+@keyframes pulse-ring {
+    0%   { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.7); }
+    70%  { box-shadow: 0 0 0 8px rgba(22, 163, 74, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+}
+
+/* ── Question radio cards ─────────────────────────────────────────────────── */
+.q-radio-card {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 16px;
+    background: var(--bg-card);
     border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-md);
-    color: var(--text-primary);
-    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    font-size: var(--text-body-size);
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer; transition: all 0.15s;
+    user-select: none;
 }
-.form-control-custom:focus {
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px rgba(37,99,235,0.15);
+.q-radio-card input[type="radio"] { width: 16px; height: 16px; accent-color: var(--color-primary); margin: 0; }
+.q-radio-card:hover { border-color: var(--color-primary); color: var(--text-heading); }
+.q-radio-card:has(input:checked) { border-color: var(--color-primary); background: rgba(37,99,235,0.05); color: var(--text-heading); font-weight: 600; }
+
+/* ── Skip link ────────────────────────────────────────────────────────────── */
+.btn-link-muted {
+    background: none; border: none;
+    font-size: var(--text-tiny); color: var(--text-secondary);
+    cursor: pointer; padding: 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    transition: color 0.15s;
 }
-.score-bar-track {
-    width: 100%;
-    height: 6px;
-    background: var(--border-color);
-    border-radius: 3px;
-    overflow: hidden;
-}
-.score-bar-fill {
-    height: 100%;
-    border-radius: 3px;
-}
+.btn-link-muted:hover { color: var(--text-heading); }
 </style>
 
 <script>
+// Animate confidence fill on load
 document.addEventListener('DOMContentLoaded', function() {
-    const form = document.getElementById('followupForm');
-    if (form) {
-        form.addEventListener('submit', function(e) {
-            // Only require fields if 'continue' button was clicked
-            // If 'generate_report' clicked, remove 'required' attributes
-            const action = e.submitter ? e.submitter.value : 'continue';
-            if (action === 'generate_report') {
-                const requiredFields = form.querySelectorAll('[required]');
-                requiredFields.forEach(f => f.removeAttribute('required'));
-            }
-            
-            const btn = e.submitter;
-            if (btn) {
-                const originalText = btn.innerHTML;
-                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Processing...';
-                // Small delay to allow form submission to proceed before disabling
-                setTimeout(() => {
-                    const btns = form.querySelectorAll('button[type="submit"]');
-                    btns.forEach(b => b.disabled = true);
-                }, 10);
-            }
-        });
+    const fills = document.querySelectorAll('[style*="transition: width"]');
+    fills.forEach(el => {
+        const targetWidth = el.style.width;
+        el.style.width = '0%';
+        setTimeout(() => { el.style.width = targetWidth; }, 100);
+    });
+
+    // Auto-scroll feed to top (newest items)
+    const feedContainer = document.querySelector('.card[style*="max-height: 280px"]');
+    if (feedContainer && feedContainer.scrollHeight > feedContainer.clientHeight) {
+        feedContainer.scrollTop = 0;
     }
 });
 </script>
+
 {% endblock %}

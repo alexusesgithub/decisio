@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Decisio — Business Decision Intelligence Platform</title>
+  <meta name="description" content="AI-powered business diagnosis for SME founders. Identify what is blocking growth and get a data-driven Monday action plan in minutes.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <style>
+    body { background: #FAFAFA; }
+
+    .lp-nav {
+      height: 56px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 40px;
+      position: sticky; top: 0; z-index: 100;
+    }
+
+    .lp-nav-logo {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 14px; font-weight: 700; color: var(--text-1);
+      text-decoration: none;
+    }
+
+    .lp-nav-mark {
+      width: 26px; height: 26px; border-radius: 6px;
+      background: var(--primary); color: white;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px;
+    }
+
+    .lp-nav-links {
+      display: flex; align-items: center; gap: 4px; margin-left: 32px;
+    }
+
+    .lp-nav-link {
+      font-size: 13px; font-weight: 500; color: var(--text-3);
+      padding: 6px 12px; border-radius: var(--r-md);
+      transition: all 0.15s; text-decoration: none;
+    }
+    .lp-nav-link:hover { color: var(--text-1); background: var(--bg-muted); }
+
+    .lp-nav-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+    /* Hero */
+    .lp-hero {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 72px 40px 56px;
+      text-align: center;
+    }
+
+    .lp-hero-tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--primary); background: var(--primary-light); border: 1px solid var(--primary-muted);
+      border-radius: 20px; padding: 4px 12px;
+      margin-bottom: 20px;
+    }
+
+    .lp-hero-title {
+      font-size: 42px; font-weight: 800; color: var(--text-1);
+      letter-spacing: -0.03em; line-height: 1.15;
+      margin-bottom: 20px;
+    }
+
+    .lp-hero-sub {
+      font-size: 16px; color: var(--text-3); line-height: 1.7;
+      max-width: 560px; margin: 0 auto 32px;
+    }
+
+    .lp-hero-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+    /* Feature Grid */
+    .lp-section { padding: 56px 40px; max-width: 1100px; margin: 0 auto; }
+
+    .lp-section-label {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em;
+      color: var(--primary); margin-bottom: 10px;
+    }
+
+    .lp-section-title {
+      font-size: 26px; font-weight: 700; color: var(--text-1);
+      letter-spacing: -0.02em; margin-bottom: 10px;
+    }
+
+    .lp-section-sub {
+      font-size: 14px; color: var(--text-3); max-width: 480px; line-height: 1.7;
+    }
+
+    .feature-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 1px; background: var(--border);
+      border: 1px solid var(--border); border-radius: var(--r-xl);
+      overflow: hidden;
+      margin-top: 40px;
+    }
+
+    @media (max-width: 768px) { .feature-grid { grid-template-columns: 1fr; } }
+
+    .feature-item {
+      background: var(--bg-surface); padding: 28px 24px;
+    }
+
+    .feature-icon {
+      width: 36px; height: 36px; border-radius: var(--r-md);
+      background: var(--bg-muted); border: 1px solid var(--border);
+      color: var(--primary); font-size: 16px;
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .feature-title { font-size: 14px; font-weight: 600; color: var(--text-1); margin-bottom: 6px; }
+    .feature-desc  { font-size: 13px; color: var(--text-3); line-height: 1.6; }
+
+    /* Principle Table */
+    .principle-table {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: var(--r-xl);
+      overflow: hidden;
+    }
+
+    .principle-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--border);
+    }
+    .principle-row:last-child { border-bottom: none; }
+
+    .principle-cell {
+      padding: 16px 24px;
+      font-size: 13px;
+      color: var(--text-2);
+    }
+
+    .principle-cell:first-child {
+      background: var(--bg-muted);
+      font-weight: 500;
+      color: var(--text-1);
+      border-right: 1px solid var(--border);
+    }
+
+    .principle-cell.bad  { color: var(--danger);  }
+    .principle-cell.good { color: var(--success); }
+
+    /* Flow */
+    .lp-flow {
+      display: flex; gap: 0;
+      border: 1px solid var(--border); border-radius: var(--r-xl);
+      overflow: hidden;
+    }
+
+    .lp-flow-step {
+      flex: 1; padding: 20px;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      position: relative;
+    }
+    .lp-flow-step:last-child { border-right: none; }
+
+    .lp-flow-num {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.07em; color: var(--primary); margin-bottom: 8px;
+    }
+    .lp-flow-title { font-size: 13px; font-weight: 600; color: var(--text-1); margin-bottom: 4px; }
+    .lp-flow-desc  { font-size: 12px; color: var(--text-3); line-height: 1.5; }
+
+    @media (max-width: 768px) {
+      .lp-flow { flex-direction: column; }
+      .lp-flow-step { border-right: none; border-bottom: 1px solid var(--border); }
+      .lp-flow-step:last-child { border-bottom: none; }
+      .lp-hero-title { font-size: 28px; }
+      .lp-section { padding: 40px 20px; }
+      .lp-hero { padding: 48px 20px 40px; }
+    }
+
+    /* Footer */
+    .lp-footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 40px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;
+    }
+    .lp-footer-brand { font-size: 13px; font-weight: 600; color: var(--text-1); }
+    .lp-footer-sub   { font-size: 12px; color: var(--text-4); }
+  </style>
+</head>
+<body>
+
+<!-- Navigation -->
+<nav class="lp-nav">
+  <a href="/" class="lp-nav-logo">
+    <div class="lp-nav-mark"><i class="bi bi-bar-chart-fill" style="font-size: 11px;"></i></div>
+    Decisio
+  </a>
+  <div class="lp-nav-links d-none d-md-flex">
+    <a href="#how-it-works" class="lp-nav-link">How it works</a>
+    <a href="#engines"      class="lp-nav-link">Engines</a>
+    <a href="{{ url_for('demo') }}" class="lp-nav-link">Demo</a>
+  </div>
+  <div class="lp-nav-actions">
+    <a href="{{ url_for('login') }}"    class="btn btn-secondary btn-sm">Sign in</a>
+    <a href="{{ url_for('register') }}" class="btn btn-primary btn-sm">Get started</a>
+  </div>
+</nav>
+
+<!-- Hero -->
+<section class="lp-hero">
+  <div class="lp-hero-tag">
+    <i class="bi bi-cpu-fill"></i> AI Business Intelligence Platform
+  </div>
+  <h1 class="lp-hero-title">
+    Know exactly what is<br>blocking your business growth.
+  </h1>
+  <p class="lp-hero-sub">
+    Decisio is a structured diagnosis platform for SME founders.
+    Upload your business data. Answer targeted questions.
+    Get a RCTMD diagnosis with evidence, confidence scores, and a day-by-day action plan.
+  </p>
+  <div class="lp-hero-actions">
+    <a href="{{ url_for('register') }}" class="btn btn-primary" style="font-size: 14px; padding: 10px 24px;">
+      <i class="bi bi-building-add"></i> Create your workspace
+    </a>
+    <a href="{{ url_for('demo') }}" class="btn btn-secondary" style="font-size: 14px; padding: 10px 24px;">
+      <i class="bi bi-play-circle"></i> Try ₹8 Cr demo
+    </a>
+  </div>
+</section>
+
+<!-- Divider -->
+<div style="border-top: 1px solid var(--border);"></div>
+
+<!-- How it works -->
+<section class="lp-section" id="how-it-works">
+  <div>
+    <div class="lp-section-label">Process</div>
+    <div class="lp-section-title">From blank workspace to action plan in minutes.</div>
+    <div class="lp-section-sub">Not a chatbot. A structured investigation system that never guesses.</div>
+  </div>
+
+  <div class="lp-flow" style="margin-top: 32px;">
+    {% for num, title, desc in [
+      ("01", "Create Company",   "Set up your company profile: industry, size, revenue range, goals, competitors."),
+      ("02", "Upload Data",      "Share your revenue, expense, or customer data via CSV, Excel, or manual entry."),
+      ("03", "AI Investigation", "The AI inspects your data, identifies gaps, and asks targeted follow-up questions only."),
+      ("04", "RCTMD Diagnosis",  "Revenue, Cost, Team, Market, Decision — each area scored with evidence and confidence."),
+      ("05", "Monday Plan",      "A day-by-day execution schedule built from your specific situation. Not a template."),
+    ] %}
+    <div class="lp-flow-step">
+      <div class="lp-flow-num">Step {{ num }}</div>
+      <div class="lp-flow-title">{{ title }}</div>
+      <div class="lp-flow-desc">{{ desc }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Divider -->
+<div style="border-top: 1px solid var(--border);"></div>
+
+<!-- What is different -->
+<section class="lp-section">
+  <div>
+    <div class="lp-section-label">Principles</div>
+    <div class="lp-section-title">Built differently from other business tools.</div>
+  </div>
+
+  <div class="principle-table" style="margin-top: 32px;">
+    <div class="principle-row" style="background: var(--bg-muted);">
+      <div style="padding: 10px 24px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-4); border-right: 1px solid var(--border);">What other tools do</div>
+      <div style="padding: 10px 24px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-4);">What Decisio does</div>
+    </div>
+    {% for bad, good in [
+      ("Show charts pre-populated with fake data", "The dashboard is empty until you complete a diagnosis"),
+      ("Give generic advice from templates", "Every recommendation includes evidence, source, and confidence %"),
+      ("Guess when data is missing", "Ask follow-up questions instead of fabricating insights"),
+      ("Present AI as certainty", "Label every output: Observed Fact vs. AI Interpretation"),
+      ("One-size-fits-all action plans", "Monday plans built from your actual PRICE priority scores"),
+      ("Ignore competitor context", "Analyze competitors from founder-provided data and public sources"),
+    ] %}
+    <div class="principle-row">
+      <div class="principle-cell bad"><i class="bi bi-x-circle" style="margin-right: 6px;"></i>{{ bad }}</div>
+      <div class="principle-cell good"><i class="bi bi-check-circle-fill" style="margin-right: 6px;"></i>{{ good }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Divider -->
+<div style="border-top: 1px solid var(--border);"></div>
+
+<!-- Engines -->
+<section class="lp-section" id="engines">
+  <div>
+    <div class="lp-section-label">Platform</div>
+    <div class="lp-section-title">Six independent intelligence engines.</div>
+    <div class="lp-section-sub">Each engine is modular and communicates through a shared evidence layer.</div>
+  </div>
+
+  <div class="feature-grid">
+    {% for icon, title, desc in [
+      ("bi-cpu",            "RCTMD Engine",           "Diagnoses Revenue, Cost, Team, Market, and Decision Clarity — each with evidence, confidence, and root cause."),
+      ("bi-sort-down",      "PRICE Prioritization",   "Ranks every identified issue by Profit impact, Risk, Immediacy, Confidence, and Effort required."),
+      ("bi-graph-up-arrow", "Prediction Engine",      "Generates best/expected/worst case scenarios from your data only. Shows 'Insufficient data' when confidence is low."),
+      ("bi-people",         "Behavior Analysis",      "Analyses founder risk tolerance, decision patterns, operational maturity, and execution readiness."),
+      ("bi-building",       "Competitor Intelligence","Founder inputs competitor data. AI produces SWOT, counter-strategies, and differentiation recommendations."),
+      ("bi-diagram-3",      "Decision Simulation",    "Model what-if scenarios — 'If we increase marketing spend' — and see predicted impact on key metrics."),
+    ] %}
+    <div class="feature-item">
+      <div class="feature-icon"><i class="bi {{ icon }}"></i></div>
+      <div class="feature-title">{{ title }}</div>
+      <div class="feature-desc">{{ desc }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Divider -->
+<div style="border-top: 1px solid var(--border);"></div>
+
+<!-- CTA -->
+<section class="lp-section" style="text-align: center; padding-bottom: 72px;">
+  <div class="lp-section-label" style="text-align: center;">Get started</div>
+  <div class="lp-section-title" style="text-align: center;">Ready to diagnose your business?</div>
+  <div class="lp-section-sub" style="text-align: center; margin: 0 auto 32px;">
+    Create your company workspace and run your first diagnosis.
+    No credit card. No setup. Start with the ₹8 Cr demo if you want to see results first.
+  </div>
+  <div class="lp-hero-actions">
+    <a href="{{ url_for('register') }}" class="btn btn-primary" style="font-size: 14px; padding: 10px 24px;">
+      <i class="bi bi-building-add"></i> Create free workspace
+    </a>
+    <a href="{{ url_for('demo') }}" class="btn btn-secondary" style="font-size: 14px; padding: 10px 24px;">
+      <i class="bi bi-play-circle"></i> View demo first
+    </a>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer class="lp-footer">
+  <div>
+    <div class="lp-footer-brand">Decisio</div>
+    <div class="lp-footer-sub">Business Decision Intelligence Platform</div>
+  </div>
+  <div style="display: flex; gap: 20px;">
+    <a href="{{ url_for('login') }}"    class="lp-footer-sub" style="text-decoration: none;">Sign in</a>
+    <a href="{{ url_for('register') }}" class="lp-footer-sub" style="text-decoration: none;">Register</a>
+    <a href="{{ url_for('demo') }}"     class="lp-footer-sub" style="text-decoration: none;">Demo</a>
+  </div>
+</footer>
+
+</body>
+</html>

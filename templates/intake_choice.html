@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+{% block title %}New Diagnosis{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-center" style="padding: 20px 0;">
+    <div style="width: 100%; max-width: 640px;">
+
+        <!-- Back -->
+        <a href="{{ url_for('dashboard') }}" class="btn btn-ghost btn-sm mb-4" style="padding-left: 0;">
+            <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+        </a>
+
+        <!-- Header -->
+        <div class="text-center mb-5">
+            <div style="width: 64px; height: 64px; border-radius: 50%; background: rgba(37,99,235,0.1); color: var(--color-primary); font-size: 26px; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;">
+                <i class="bi bi-cpu"></i>
+            </div>
+            <h1 class="text-h2 mb-2">Start New Diagnosis</h1>
+            <p class="text-body text-secondary">Would you like to use your existing company information?</p>
+        </div>
+
+        <!-- Existing Company Summary -->
+        {% set name = company.get('company_name') or form_data.get('business_name') or form_data.get('company_name') %}
+        {% set industry = company.get('industry') or form_data.get('industry') %}
+        {% if name %}
+        <div class="existing-company-banner mb-5 p-4 d-flex align-items-center gap-4" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px;">
+            <div style="width: 48px; height: 48px; border-radius: 10px; background: rgba(37,99,235,0.1); color: var(--color-primary); font-size: 20px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <i class="bi bi-building"></i>
+            </div>
+            <div style="flex: 1;">
+                <div style="font-size: 16px; font-weight: 700; color: var(--text-heading);">{{ name }}</div>
+                <div class="text-caption text-secondary">{{ industry or 'Industry not set' }}</div>
+                {% if wf.has_diagnosis %}
+                <div style="margin-top: 6px;"><span class="badge badge-success"><i class="bi bi-check2 me-1"></i>Has active diagnosis</span></div>
+                {% elif wf.has_kb %}
+                <div style="margin-top: 6px;"><span class="badge badge-warning"><i class="bi bi-cpu me-1"></i>Onboarding complete, no diagnosis yet</span></div>
+                {% else %}
+                <div style="margin-top: 6px;"><span class="badge badge-neutral">Partially onboarded</span></div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- 3 Options -->
+        <div class="d-flex flex-column gap-3 mb-5">
+
+            <!-- Option 1: Use Existing -->
+            <a href="{{ url_for('intake_use_existing') }}" class="choice-option-card" id="opt-existing">
+                <div class="choice-icon" style="background: rgba(34,197,94,0.1); color: var(--color-success);">
+                    <i class="bi bi-lightning-charge-fill"></i>
+                </div>
+                <div class="choice-body">
+                    <div class="choice-title">Use Existing Company</div>
+                    <div class="choice-desc">Skip onboarding, jump straight to AI follow-up questions with your current business data.</div>
+                    <div class="choice-tags">
+                        <span class="choice-tag">⚡ Fastest — ~2 minutes</span>
+                        {% if wf.has_onboarding %}<span class="choice-tag">✓ Company data ready</span>{% endif %}
+                    </div>
+                </div>
+                <div class="choice-arrow"><i class="bi bi-arrow-right"></i></div>
+            </a>
+
+            <!-- Option 2: Update Data -->
+            <a href="{{ url_for('intake') }}?fresh=0" class="choice-option-card" id="opt-update">
+                <div class="choice-icon" style="background: rgba(37,99,235,0.1); color: var(--color-primary);">
+                    <i class="bi bi-cloud-arrow-up"></i>
+                </div>
+                <div class="choice-body">
+                    <div class="choice-title">Update Business Data</div>
+                    <div class="choice-desc">Re-run the onboarding wizard with your existing data pre-filled. Update any changed information and upload fresh data files.</div>
+                    <div class="choice-tags">
+                        <span class="choice-tag">📋 Pre-filled form</span>
+                        <span class="choice-tag">~5 minutes</span>
+                    </div>
+                </div>
+                <div class="choice-arrow"><i class="bi bi-arrow-right"></i></div>
+            </a>
+
+            <!-- Option 3: New Company -->
+            <a href="{{ url_for('intake') }}?fresh=1" class="choice-option-card" id="opt-new">
+                <div class="choice-icon" style="background: rgba(245,158,11,0.1); color: var(--color-warning);">
+                    <i class="bi bi-plus-circle"></i>
+                </div>
+                <div class="choice-body">
+                    <div class="choice-title">Create New Company</div>
+                    <div class="choice-desc">Start completely fresh with a new company profile. All current data will be cleared and you'll go through the full 8-step wizard.</div>
+                    <div class="choice-tags">
+                        <span class="choice-tag">🔄 Clears existing data</span>
+                        <span class="choice-tag">~8 minutes</span>
+                    </div>
+                </div>
+                <div class="choice-arrow"><i class="bi bi-arrow-right"></i></div>
+            </a>
+
+        </div>
+
+        <!-- Info note -->
+        <div class="text-center text-caption text-secondary">
+            <i class="bi bi-shield-lock me-1"></i> All data is processed securely and stored only in your current session.
+        </div>
+
+    </div>
+</div>
+
+<style>
+.choice-option-card {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 20px 24px;
+    background: var(--bg-card);
+    border: 1.5px solid var(--border-color);
+    border-radius: 12px;
+    text-decoration: none;
+    color: inherit;
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+
+.choice-option-card:hover {
+    border-color: var(--color-primary);
+    box-shadow: 0 4px 16px rgba(37,99,235,0.1);
+    transform: translateY(-1px);
+    text-decoration: none;
+    color: inherit;
+}
+
+.choice-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    flex-shrink: 0;
+}
+
+.choice-body {
+    flex: 1;
+}
+
+.choice-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-heading);
+    margin-bottom: 4px;
+}
+
+.choice-desc {
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    margin-bottom: 8px;
+}
+
+.choice-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.choice-tag {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 2px 8px;
+}
+
+.choice-arrow {
+    color: var(--text-secondary);
+    font-size: 18px;
+    flex-shrink: 0;
+    transition: transform 0.2s;
+}
+
+.choice-option-card:hover .choice-arrow {
+    transform: translateX(4px);
+    color: var(--color-primary);
+}
+</style>
+{% endblock %}

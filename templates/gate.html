@@ -1,0 +1,196 @@
+{% extends 'base.html' %}
+{% block title %}{{ module_name }} — Step Required{% endblock %}
+
+{% block content %}
+<div class="gate-page">
+    <div class="gate-card">
+
+        <!-- Module Icon -->
+        <div class="gate-icon-wrap">
+            <i class="bi {{ module_icon }}"></i>
+        </div>
+
+        <!-- Badge -->
+        <span class="gate-badge">
+            <i class="bi bi-lock-fill"></i> Prerequisite Required
+        </span>
+
+        <!-- Heading -->
+        <h1 class="text-h3 color-heading mt-4 mb-2">{{ module_name }}</h1>
+        <p class="text-body text-secondary mb-0" style="max-width: 420px; margin: 0 auto;">
+            {{ module_desc }}
+            To access this module, you first need <strong>{{ requires_label }}</strong>.
+        </p>
+
+        <!-- Divider -->
+        <div class="gate-divider"></div>
+
+        <!-- CTAs -->
+        <div class="d-flex gap-3 justify-content-center flex-wrap">
+            <a href="{{ go_url }}" class="btn btn-primary btn-lg">
+                <i class="bi bi-arrow-right-circle me-2"></i>{{ go_label }}
+            </a>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-outline btn-lg">
+                <i class="bi bi-house me-2"></i>Dashboard
+            </a>
+        </div>
+
+        <!-- Journey Map -->
+        <div class="gate-journey mt-5 pt-4 border-top">
+            <div class="text-tiny text-secondary text-uppercase mb-4" style="font-weight: 700; letter-spacing: 0.08em; text-align: center;">
+                Your Current Journey Progress
+            </div>
+            <div class="gate-journey-steps">
+                {% set journey_steps = [
+                    ('Workspace',      'bi-building',          wf.has_company),
+                    ('Onboarding',     'bi-clipboard-data',    wf.has_onboarding),
+                    ('Data & Analysis','bi-cloud-arrow-up',    wf.has_kb),
+                    ('AI Diagnosis',   'bi-cpu',               wf.has_diagnosis),
+                    ('Intelligence',   'bi-graph-up-arrow',    wf.has_competitor or wf.has_bi),
+                    ('Action Plan',    'bi-calendar2-check',   wf.has_diagnosis),
+                    ('Report',         'bi-file-earmark-text', wf.has_report),
+                ] %}
+                {% for step_name, step_icon, is_done in journey_steps %}
+                <div class="gate-step {{ 'done' if is_done else 'pending' }}">
+                    <div class="gate-step-node">
+                        {% if is_done %}
+                        <i class="bi bi-check2" style="font-size: 14px;"></i>
+                        {% else %}
+                        <i class="bi {{ step_icon }}" style="font-size: 12px;"></i>
+                        {% endif %}
+                    </div>
+                    <div class="gate-step-label">{{ step_name }}</div>
+                </div>
+                {% if not loop.last %}
+                <div class="gate-step-connector {{ 'done' if is_done else '' }}"></div>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<style>
+.gate-page {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 40px 20px;
+    min-height: 70vh;
+}
+
+.gate-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 48px 40px;
+    text-align: center;
+    max-width: 620px;
+    width: 100%;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.06);
+    animation: gateIn 0.4s ease forwards;
+}
+
+@keyframes gateIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.gate-icon-wrap {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: rgba(37,99,235,0.08);
+    border: 2px solid rgba(37,99,235,0.15);
+    color: var(--color-primary);
+    font-size: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 16px;
+}
+
+.gate-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(245,158,11,0.1);
+    color: #92400E;
+    border: 1px solid rgba(245,158,11,0.3);
+    border-radius: 20px;
+    padding: 5px 14px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+}
+
+.gate-divider {
+    width: 48px;
+    height: 2px;
+    background: var(--border-color);
+    margin: 28px auto;
+}
+
+/* Journey Steps */
+.gate-journey-steps {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+}
+
+.gate-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.gate-step-node {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 2px solid var(--border-color);
+    background: var(--bg-main);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    transition: all 0.3s;
+}
+
+.gate-step.done .gate-step-node {
+    background: var(--color-success);
+    border-color: var(--color-success);
+    color: white;
+}
+
+.gate-step-label {
+    font-size: 10px;
+    color: var(--text-secondary);
+    text-align: center;
+    max-width: 64px;
+    line-height: 1.3;
+}
+
+.gate-step.done .gate-step-label {
+    color: var(--color-success);
+    font-weight: 600;
+}
+
+.gate-step-connector {
+    flex: 1;
+    height: 2px;
+    background: var(--border-color);
+    margin-top: 17px;
+    min-width: 20px;
+    max-width: 48px;
+}
+
+.gate-step-connector.done {
+    background: var(--color-success);
+}
+</style>
+{% endblock %}

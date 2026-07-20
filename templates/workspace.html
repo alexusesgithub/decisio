@@ -1,0 +1,196 @@
+{% extends 'base.html' %}
+{% block title %}Company Profile{% endblock %}
+
+{% block content %}
+{% set company = session.get('company', {}) %}
+{% set diagnoses = session.get('diagnoses', []) %}
+{% set has_results = session.get('results') is not none %}
+
+{% set latest_diagnosis = diagnoses[-1] if diagnoses else None %}
+{% set last_updated = latest_diagnosis.date if latest_diagnosis else 'Never' %}
+
+<div class="d-flex flex-column gap-5">
+    
+    <!-- Profile Header -->
+    <div class="d-flex justify-content-between align-items-center mb-2 pb-4 border-bottom">
+        <div>
+            <div class="d-flex align-items-center gap-4">
+                <div style="width: 56px; height: 56px; border-radius: var(--radius-md); background: rgba(37,99,235,0.1); color: var(--color-primary); display: flex; align-items: center; justify-content: center; font-size: 24px;">
+                    <i class="bi bi-building"></i>
+                </div>
+                <div>
+                    <h1 class="text-h2 mb-1">{{ company.company_name or 'New Workspace' }}</h1>
+                    <div class="text-caption text-secondary">{{ company.industry or 'Industry not set' }}</div>
+                </div>
+            </div>
+        </div>
+        <div>
+            <button class="btn btn-outline" onclick="document.getElementById('editCompanyForm').classList.toggle('d-none')">
+                <i class="bi bi-pencil"></i> Edit Workspace
+            </button>
+        </div>
+    </div>
+
+    <!-- Edit Form (Hidden by default) -->
+    <div id="editCompanyForm" class="card d-none">
+        <h3 class="text-h3 color-heading mb-4">Edit Workspace Details</h3>
+        <form method="POST" action="{{ url_for('workspace_save') }}">
+            <div class="grid grid-2 gap-4">
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2" for="company_name" style="font-weight: 600;">Company Name</label>
+                    <input type="text" id="company_name" name="company_name" class="form-control" value="{{ company.company_name or '' }}" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2" for="industry" style="font-weight: 600;">Industry</label>
+                    <input type="text" id="industry" name="industry" class="form-control" value="{{ company.industry or '' }}" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2" for="revenue_range" style="font-weight: 600;">Revenue Range</label>
+                    <select id="revenue_range" name="revenue_range" class="form-control" required>
+                        <option value="">Select Range</option>
+                        <option value="Below ₹5 Cr" {% if company.revenue_range == 'Below ₹5 Cr' %}selected{% endif %}>Below ₹5 Cr</option>
+                        <option value="₹5 Cr – ₹10 Cr" {% if company.revenue_range == '₹5 Cr – ₹10 Cr' %}selected{% endif %}>₹5 Cr – ₹10 Cr</option>
+                        <option value="₹10 Cr – ₹25 Cr" {% if company.revenue_range == '₹10 Cr – ₹25 Cr' %}selected{% endif %}>₹10 Cr – ₹25 Cr</option>
+                        <option value="Above ₹25 Cr" {% if company.revenue_range == 'Above ₹25 Cr' %}selected{% endif %}>Above ₹25 Cr</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2" for="team_size" style="font-weight: 600;">Team Size (Employees)</label>
+                    <input type="text" id="team_size" name="team_size" class="form-control" value="{{ company.team_size or '' }}" placeholder="e.g. 50">
+                </div>
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2" for="business_type" style="font-weight: 600;">Business Model</label>
+                    <input type="text" id="business_type" name="business_type" class="form-control" value="{{ company.business_type or '' }}" placeholder="e.g. B2B SaaS, D2C, Services">
+                </div>
+            </div>
+            <div class="mt-4 d-flex justify-content-end gap-3">
+                <button type="button" class="btn btn-ghost" onclick="document.getElementById('editCompanyForm').classList.add('d-none')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+                <!-- Delete Workspace Button -->
+                <button type="button" class="btn btn-outline ml-auto" style="color: var(--color-danger) !important; border-color: var(--color-danger);" onclick="alert('Delete functionality coming soon')">
+                    <i class="bi bi-trash"></i> Delete Workspace
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Company Details Grid -->
+    <div>
+        <h3 class="text-h3 color-heading mb-4">Company Overview</h3>
+        <div class="grid grid-3 gap-4 mb-4">
+            <div class="card card-sm">
+                <div class="text-tiny text-uppercase text-secondary mb-2" style="letter-spacing: 0.05em; font-weight: 700;">Industry</div>
+                <div class="text-body color-heading" style="font-weight: 600;">{{ company.industry or '—' }}</div>
+            </div>
+            <div class="card card-sm">
+                <div class="text-tiny text-uppercase text-secondary mb-2" style="letter-spacing: 0.05em; font-weight: 700;">Revenue</div>
+                <div class="text-body color-heading" style="font-weight: 600;">{{ company.revenue_range or '—' }}</div>
+            </div>
+            <div class="card card-sm">
+                <div class="text-tiny text-uppercase text-secondary mb-2" style="letter-spacing: 0.05em; font-weight: 700;">Employees</div>
+                <div class="text-body color-heading" style="font-weight: 600;">{{ company.team_size or '—' }}</div>
+            </div>
+            <div class="card card-sm">
+                <div class="text-tiny text-uppercase text-secondary mb-2" style="letter-spacing: 0.05em; font-weight: 700;">Business Model</div>
+                <div class="text-body color-heading" style="font-weight: 600;">{{ company.business_type or '—' }}</div>
+            </div>
+            <div class="card card-sm">
+                <div class="text-tiny text-uppercase text-secondary mb-2" style="letter-spacing: 0.05em; font-weight: 700;">Last Updated</div>
+                <div class="text-body color-heading" style="font-weight: 600;">{{ last_updated }}</div>
+            </div>
+            <div class="card card-sm">
+                <div class="text-tiny text-uppercase text-secondary mb-2" style="letter-spacing: 0.05em; font-weight: 700;">Current Diagnosis Status</div>
+                {% if has_results %}
+                <div class="badge badge-success mt-1">Diagnosis Active ({{ latest_diagnosis.id }})</div>
+                {% else %}
+                <div class="badge badge-warning mt-1">No Data</div>
+                {% endif %}
+            </div>
+        </div>
+        
+        {% if latest_diagnosis %}
+        <div class="card card-sm mb-4">
+            <div class="text-tiny text-uppercase text-secondary mb-2" style="letter-spacing: 0.05em; font-weight: 700;">Business Health</div>
+            <div class="d-flex align-items-center gap-3">
+                <div style="font-size: 24px; font-weight: 700; color: var(--color-primary);">{{ latest_diagnosis.results.get('confidence', {}).get('score', 0) if latest_diagnosis.results.get('confidence') is mapping else latest_diagnosis.results.get('confidence', 0) }}/100</div>
+                <div class="text-caption text-secondary">Based on {{ latest_diagnosis.id }} run on {{ latest_diagnosis.date }}</div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Quick Actions -->
+    <section>
+        <h3 class="text-h3 color-heading mb-4">Quick Actions</h3>
+        <div class="grid grid-3 gap-4">
+            <a href="{{ url_for('intake') }}" class="card card-sm" style="text-decoration: none; display: flex; flex-direction: row; align-items: center; gap: 16px; transition: all 0.2s;">
+                <div style="width: 40px; height: 40px; border-radius: 8px; background: rgba(37,99,235,0.1); color: var(--color-primary); display: flex; align-items: center; justify-content: center; font-size: 18px;">
+                    <i class="bi bi-cloud-arrow-up"></i>
+                </div>
+                <div>
+                    <div class="text-body color-heading" style="font-weight: 600;">Upload New Data</div>
+                    <div class="text-tiny text-secondary">Start a new analysis version</div>
+                </div>
+            </a>
+
+            <a href="{{ url_for('history') }}" class="card card-sm" style="text-decoration: none; display: flex; flex-direction: row; align-items: center; gap: 16px; transition: all 0.2s;">
+                <div style="width: 40px; height: 40px; border-radius: 8px; background: rgba(245,158,11,0.1); color: var(--color-warning); display: flex; align-items: center; justify-content: center; font-size: 18px;">
+                    <i class="bi bi-clock-history"></i>
+                </div>
+                <div>
+                    <div class="text-body color-heading" style="font-weight: 600;">Compare Diagnoses</div>
+                    <div class="text-tiny text-secondary">View past version changes</div>
+                </div>
+            </a>
+
+            <a href="{{ url_for('report') }}" class="card card-sm" style="text-decoration: none; display: flex; flex-direction: row; align-items: center; gap: 16px; transition: all 0.2s;">
+                <div style="width: 40px; height: 40px; border-radius: 8px; background: rgba(34,197,94,0.1); color: var(--color-success); display: flex; align-items: center; justify-content: center; font-size: 18px;">
+                    <i class="bi bi-file-earmark-text"></i>
+                </div>
+                <div>
+                    <div class="text-body color-heading" style="font-weight: 600;">View Active Report</div>
+                    <div class="text-tiny text-secondary">Read the latest findings</div>
+                </div>
+            </a>
+            
+            <a href="#" class="card card-sm" style="text-decoration: none; display: flex; flex-direction: row; align-items: center; gap: 16px; transition: all 0.2s; opacity: 0.7;">
+                <div style="width: 40px; height: 40px; border-radius: 8px; background: rgba(100,116,139,0.1); color: var(--text-secondary); display: flex; align-items: center; justify-content: center; font-size: 18px;">
+                    <i class="bi bi-crosshair"></i>
+                </div>
+                <div>
+                    <div class="text-body color-heading" style="font-weight: 600;">Competitor Intelligence</div>
+                    <div class="text-tiny text-secondary">Powered by Decisio AI</div>
+                </div>
+            </a>
+            
+            <a href="#" class="card card-sm" style="text-decoration: none; display: flex; flex-direction: row; align-items: center; gap: 16px; transition: all 0.2s; opacity: 0.7;">
+                <div style="width: 40px; height: 40px; border-radius: 8px; background: rgba(100,116,139,0.1); color: var(--text-secondary); display: flex; align-items: center; justify-content: center; font-size: 18px;">
+                    <i class="bi bi-graph-up-arrow"></i>
+                </div>
+                <div>
+                    <div class="text-body color-heading" style="font-weight: 600;">Business Intelligence</div>
+                    <div class="text-tiny text-secondary">Advanced insights</div>
+                </div>
+            </a>
+            
+            <a href="{{ url_for('predict') }}" class="card card-sm" style="text-decoration: none; display: flex; flex-direction: row; align-items: center; gap: 16px; transition: all 0.2s;">
+                <div style="width: 40px; height: 40px; border-radius: 8px; background: rgba(147,51,234,0.1); color: #9333EA; display: flex; align-items: center; justify-content: center; font-size: 18px;">
+                    <i class="bi bi-magic"></i>
+                </div>
+                <div>
+                    <div class="text-body color-heading" style="font-weight: 600;">Prediction Engine</div>
+                    <div class="text-tiny text-secondary">Forecast business trajectories</div>
+                </div>
+            </a>
+        </div>
+    </section>
+
+</div>
+
+<style>
+.card.card-sm:hover {
+    border-color: var(--color-primary);
+    background-color: var(--bg-main);
+}
+</style>
+{% endblock %}

@@ -1,8 +1,8 @@
-# Monday Clarity AI
+# Decisio
 
 Turn Business Confusion Into A Clear Next-Monday Action Plan.
 
-Monday Clarity AI is an AI-powered Decision Intelligence Platform that helps SME founders identify business bottlenecks, prioritize the highest-impact business decisions, and generate structured action plans.
+Decisio is an AI-powered Decision Intelligence Platform that helps SME founders identify business bottlenecks, prioritize the highest-impact business decisions, and generate structured action plans.
 
 ## Tech Stack
 - Backend: Flask

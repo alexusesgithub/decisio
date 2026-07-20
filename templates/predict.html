@@ -1,0 +1,440 @@
+{% extends 'base.html' %}
+{% block title %}Prediction Engine{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column gap-5">
+
+    <!-- Page Header -->
+    <div class="d-flex align-items-center justify-content-between mb-4 pb-4 border-bottom">
+        <div>
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <div style="width: 40px; height: 40px; border-radius: var(--radius-md); background: rgba(147,51,234,0.1); color: #9333EA; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                    <i class="bi bi-magic"></i>
+                </div>
+                <h1 class="text-h2 m-0">Prediction Engine</h1>
+            </div>
+            <p class="text-caption text-secondary">Forecast business trajectories based on your current data and priorities.</p>
+        </div>
+        <div>
+            <form method="POST" action="{{ url_for('predict') }}" class="d-flex align-items-center gap-3" id="predForm">
+                <select name="prediction_type" class="form-control" style="width: 250px;" required id="predSelect">
+                    <option value="" disabled {% if not selected_type %}selected{% endif %}>Select a prediction...</option>
+                    {% for p_type in prediction_types %}
+                    <option value="{{ p_type }}" {% if selected_type == p_type %}selected{% endif %}>{{ p_type }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-primary d-flex align-items-center gap-2" id="generateBtn" style="background: linear-gradient(135deg, #9333EA, #7C3AED); border-color: #9333EA;">
+                    <i class="bi bi-cpu"></i> Generate
+                </button>
+            </form>
+        </div>
+    </div>
+
+    {% if not pred %}
+    <!-- Empty State -->
+    <div class="card p-5 text-center" style="border: 2px dashed var(--border-color);">
+        <div style="font-size: 56px; color: #9333EA; opacity: 0.15; margin-bottom: 20px;"><i class="bi bi-graph-up"></i></div>
+        <h3 class="text-h3 color-heading mb-3">Select a Prediction Type</h3>
+        <p class="text-body text-secondary mx-auto mb-4" style="max-width: 500px;">
+            Choose a business area from the dropdown above to generate an AI forecast. The model will analyze your current context, uploaded data, and active diagnosis to project expected outcomes.
+        </p>
+        <!-- Prediction type pills -->
+        <div class="d-flex flex-wrap justify-content-center gap-2 mt-2">
+            {% for p_type in prediction_types %}
+            <button class="pred-type-pill" onclick="document.getElementById('predSelect').value = '{{ p_type }}'; document.getElementById('predForm').submit();">
+                {{ p_type }}
+            </button>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% else %}
+    
+        {% if pred.insufficient_data %}
+        <!-- Insufficient Data Warning -->
+        <div class="card p-5 text-center border-warning">
+            <div style="font-size: 48px; color: var(--color-warning); opacity: 0.5; margin-bottom: 16px;"><i class="bi bi-exclamation-triangle"></i></div>
+            <h3 class="text-h3 color-heading mb-3">Insufficient Data</h3>
+            <p class="text-body text-secondary mx-auto mb-4" style="max-width: 500px;">{{ pred.message }}</p>
+            <div class="card card-sm mx-auto mb-4" style="max-width: 400px; text-align: left; background: var(--bg-main);">
+                <div class="text-tiny text-uppercase text-secondary mb-2" style="font-weight: 700;">Missing Context Required:</div>
+                <ul class="mb-0 text-caption color-heading" style="padding-left: 20px;">
+                    {% for m in pred.missing %}
+                    <li>{{ m }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <a href="{{ url_for('intake') }}" class="btn btn-primary">Upload Business Data</a>
+        </div>
+        
+        {% else %}
+        <!-- Prediction Results -->
+        
+        <!-- Header Stats -->
+        <div class="grid grid-3 gap-4">
+            <div class="card card-sm d-flex align-items-center gap-3">
+                <div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(147,51,234,0.1); color: #9333EA; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                    <i class="bi bi-bullseye"></i>
+                </div>
+                <div>
+                    <div class="text-tiny text-uppercase text-secondary" style="font-weight: 700; letter-spacing: 0.05em;">Prediction Type</div>
+                    <div class="text-body color-heading" style="font-weight: 600;">{{ pred.prediction_type }}</div>
+                </div>
+            </div>
+            
+            <div class="card card-sm d-flex align-items-center gap-3">
+                <div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(37,99,235,0.1); color: var(--color-primary); display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                    <i class="bi bi-calendar3"></i>
+                </div>
+                <div>
+                    <div class="text-tiny text-uppercase text-secondary" style="font-weight: 700; letter-spacing: 0.05em;">Expected Timeline</div>
+                    <div class="text-body color-heading" style="font-weight: 600;">{{ pred.expected_timeline }}</div>
+                </div>
+            </div>
+            
+            <div class="card card-sm d-flex align-items-center gap-3">
+                {% set conf = pred.confidence %}
+                <div style="width: 48px; height: 48px; border-radius: 50%; background: {% if conf >= 80 %}rgba(34,197,94,0.1){% elif conf >= 50 %}rgba(245,158,11,0.1){% else %}rgba(239,68,68,0.1){% endif %}; color: {% if conf >= 80 %}var(--color-success){% elif conf >= 50 %}var(--color-warning){% else %}var(--color-danger){% endif %}; display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                    <i class="bi bi-shield-check"></i>
+                </div>
+                <div>
+                    <div class="text-tiny text-uppercase text-secondary" style="font-weight: 700; letter-spacing: 0.05em;">AI Confidence</div>
+                    <div class="text-body color-heading" style="font-weight: 600;">{{ conf }}% Reliable</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="grid grid-3 gap-5">
+            <!-- Left Column: Context -->
+            <div class="col-1 d-flex flex-column gap-4">
+                <div class="card p-4 h-100" style="background: var(--bg-main);">
+                    <h3 class="text-h4 color-heading mb-3">Current Situation</h3>
+                    <p class="text-caption color-heading mb-4">{{ pred.current_situation }}</p>
+                    
+                    <h3 class="text-h4 color-heading mb-3">Key Variables</h3>
+                    <ul class="text-caption color-heading mb-4" style="padding-left: 20px;">
+                        {% for var in pred.key_variables %}
+                        <li class="mb-1">{{ var }}</li>
+                        {% endfor %}
+                    </ul>
+                    
+                    <h3 class="text-h4 color-heading mb-3">Supporting Evidence</h3>
+                    <ul class="text-caption color-heading mb-0" style="padding-left: 20px;">
+                        {% for ev in pred.supporting_evidence %}
+                        <li class="mb-1">{{ ev }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+            
+            <!-- Right Column: Scenarios & Actions -->
+            <div class="col-2 d-flex flex-column gap-4">
+                <div class="card p-0 overflow-hidden">
+                    <div class="p-4 border-bottom" style="background: rgba(147,51,234,0.05);">
+                        <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700; letter-spacing: 0.05em; color: #9333EA !important;">Primary Forecast</div>
+                        <h2 class="text-h3 color-heading mb-0">{{ pred.prediction }}</h2>
+                    </div>
+                    
+                    <div class="p-4 d-flex flex-column gap-4">
+                        <div class="scenario-row d-flex align-items-start gap-3 p-3 rounded" style="background: rgba(34,197,94,0.04); border: 1px solid rgba(34,197,94,0.2);">
+                            <div style="margin-top: 2px; color: var(--color-success);"><i class="bi bi-arrow-up-circle-fill" style="font-size: 20px;"></i></div>
+                            <div>
+                                <div class="text-body color-heading" style="font-weight: 600; margin-bottom: 4px;">Best Case Scenario</div>
+                                <div class="text-caption text-secondary">{{ pred.best_case }}</div>
+                            </div>
+                        </div>
+                        
+                        <div class="scenario-row d-flex align-items-start gap-3 p-3 rounded" style="background: rgba(37,99,235,0.04); border: 1px solid rgba(37,99,235,0.2);">
+                            <div style="margin-top: 2px; color: var(--color-primary);"><i class="bi bi-record-circle-fill" style="font-size: 20px;"></i></div>
+                            <div>
+                                <div class="text-body color-heading" style="font-weight: 600; margin-bottom: 4px;">Expected Scenario</div>
+                                <div class="text-caption text-secondary">{{ pred.expected_case }}</div>
+                            </div>
+                        </div>
+                        
+                        <div class="scenario-row d-flex align-items-start gap-3 p-3 rounded" style="background: rgba(239,68,68,0.04); border: 1px solid rgba(239,68,68,0.2);">
+                            <div style="margin-top: 2px; color: var(--color-danger);"><i class="bi bi-arrow-down-circle-fill" style="font-size: 20px;"></i></div>
+                            <div>
+                                <div class="text-body color-heading" style="font-weight: 600; margin-bottom: 4px;">Worst Case Scenario</div>
+                                <div class="text-caption text-secondary">{{ pred.worst_case }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Business Impact & Recommendations -->
+                <div class="grid grid-2 gap-4">
+                    <div class="card p-4">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <i class="bi bi-lightning-charge-fill text-warning"></i>
+                            <h4 class="text-h4 color-heading mb-0">Business Impact</h4>
+                        </div>
+                        <p class="text-caption color-heading mb-0">{{ pred.business_impact }}</p>
+                    </div>
+                    
+                    <div class="card p-4">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <i class="bi bi-check2-square text-success"></i>
+                            <h4 class="text-h4 color-heading mb-0">Recommended Actions</h4>
+                        </div>
+                        <ul class="text-caption color-heading mb-0" style="padding-left: 20px;">
+                            {% for action in pred.recommended_actions %}
+                            <li class="mb-1">{{ action }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+
+        <!-- ─── PREDICTION ROADMAP ─────────────────────────────────────────── -->
+        <div class="roadmap-section mt-2">
+            <div class="d-flex align-items-center gap-3 mb-4">
+                <div style="width: 36px; height: 36px; border-radius: var(--radius-md); background: rgba(147,51,234,0.1); color: #9333EA; display: flex; align-items: center; justify-content: center; font-size: 18px;">
+                    <i class="bi bi-map"></i>
+                </div>
+                <div>
+                    <h2 class="text-h3 color-heading mb-0">Prediction Roadmap</h2>
+                    <p class="text-caption text-secondary mb-0">AI-generated milestone timeline based on your forecast</p>
+                </div>
+                <span class="badge ms-auto" style="background: rgba(147,51,234,0.1); color: #9333EA; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 12px;">
+                    <i class="bi bi-cpu me-1"></i>AI Generated
+                </span>
+            </div>
+
+            <!-- Timeline -->
+            <div class="roadmap-timeline">
+                {% set roadmap_phases = [
+                    {"phase": "Week 1–2", "icon": "bi-rocket-takeoff", "color": "#9333EA", "bg": "rgba(147,51,234,0.08)", "label": "Initiation", "task": pred.recommended_actions[0] if pred.recommended_actions else "Begin immediate corrective actions", "milestone": "Foundation set, quick wins identified"},
+                    {"phase": "Week 3–4", "icon": "bi-gear-wide-connected", "color": "var(--color-primary)", "bg": "rgba(37,99,235,0.08)", "label": "Execution", "task": pred.recommended_actions[1] if pred.recommended_actions | length > 1 else "Implement primary levers and track KPIs", "milestone": "Initial results visible in key metrics"},
+                    {"phase": "Month 2", "icon": "bi-graph-up-arrow", "color": "var(--color-warning)", "bg": "rgba(245,158,11,0.08)", "label": "Optimization", "task": pred.recommended_actions[2] if pred.recommended_actions | length > 2 else "Optimize based on early data signals", "milestone": "Approach expected scenario trajectory"},
+                    {"phase": "Month 3", "icon": "bi-trophy", "color": "var(--color-success)", "bg": "rgba(34,197,94,0.08)", "label": "Outcome", "task": "Consolidate gains and set new targets", "milestone": pred.prediction}
+                ] %}
+
+                <div class="roadmap-track">
+                    <!-- Connector line -->
+                    <div class="roadmap-connector"></div>
+
+                    {% for item in roadmap_phases %}
+                    <div class="roadmap-node" style="animation-delay: {{ loop.index0 * 0.1 }}s;">
+                        <!-- Phase icon -->
+                        <div class="roadmap-icon-wrap" style="background: {{ item.bg }}; border: 2px solid {{ item.color }};">
+                            <i class="bi {{ item.icon }}" style="color: {{ item.color }}; font-size: 20px;"></i>
+                        </div>
+                        
+                        <!-- Phase Card -->
+                        <div class="roadmap-card" style="border-top: 3px solid {{ item.color }};">
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <span class="roadmap-phase-label" style="color: {{ item.color }};">{{ item.phase }}</span>
+                                <span class="roadmap-badge" style="background: {{ item.bg }}; color: {{ item.color }};">{{ item.label }}</span>
+                            </div>
+                            <p class="roadmap-task">{{ item.task }}</p>
+                            <div class="roadmap-milestone">
+                                <i class="bi bi-flag-fill me-1" style="font-size: 10px;"></i>
+                                {{ item.milestone }}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Confidence Band -->
+            <div class="mt-5 p-4 rounded" style="background: var(--bg-main); border: 1px solid var(--border-color);">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="text-tiny text-uppercase text-secondary" style="font-weight: 700;">Forecast Confidence Band</span>
+                    <span class="text-tiny color-heading" style="font-weight: 600;">{{ pred.confidence }}% model reliability</span>
+                </div>
+                <div class="d-flex gap-4 align-items-center">
+                    <div class="text-center" style="min-width: 80px;">
+                        <div class="text-tiny text-secondary mb-1">Worst Case</div>
+                        <div class="text-caption text-danger" style="font-weight: 600; font-size: 13px;">▼ Downside</div>
+                    </div>
+                    <div style="flex: 1; position: relative; height: 24px;">
+                        <div style="height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--color-danger), var(--color-warning) 30%, var(--color-primary) 60%, var(--color-success)); margin-top: 8px;"></div>
+                        <!-- Confidence marker -->
+                        <div style="position: absolute; top: 0; left: {{ pred.confidence }}%; transform: translateX(-50%);">
+                            <div style="width: 2px; height: 24px; background: var(--text-heading); margin: 0 auto;"></div>
+                        </div>
+                    </div>
+                    <div class="text-center" style="min-width: 80px;">
+                        <div class="text-tiny text-secondary mb-1">Best Case</div>
+                        <div class="text-caption text-success" style="font-weight: 600; font-size: 13px;">▲ Upside</div>
+                    </div>
+                </div>
+                <div class="text-center mt-2">
+                    <span class="text-tiny text-secondary">Your expected outcome sits at <strong>{{ pred.confidence }}%</strong> of the confidence range</span>
+                </div>
+            </div>
+        </div>
+        <!-- ─── END ROADMAP ──────────────────────────────────────────────────── -->
+
+        {% endif %}
+    {% endif %}
+
+    <!-- Quick Actions -->
+    <section class="mt-4 pt-4 border-top">
+        <h3 class="text-h4 color-heading mb-4">Quick Actions</h3>
+        <div class="d-flex flex-wrap gap-3">
+            <a href="{{ url_for('intake') }}" class="btn btn-outline d-flex align-items-center gap-2">
+                <i class="bi bi-cloud-arrow-up text-primary"></i> Upload New Data
+            </a>
+            <a href="{{ url_for('monday') }}" class="btn btn-outline d-flex align-items-center gap-2">
+                <i class="bi bi-list-check text-success"></i> View Action Plan
+            </a>
+            <a href="{{ url_for('history') }}" class="btn btn-outline d-flex align-items-center gap-2">
+                <i class="bi bi-clock-history text-warning"></i> View History
+            </a>
+            <a href="{{ url_for('report') }}" class="btn btn-outline d-flex align-items-center gap-2">
+                <i class="bi bi-file-earmark-text text-success"></i> Export Report
+            </a>
+        </div>
+    </section>
+
+</div>
+
+<style>
+/* ── Prediction Page Styles ─────────────────────────────────── */
+
+.pred-type-pill {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-heading);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.pred-type-pill:hover {
+    background: rgba(147,51,234,0.08);
+    border-color: #9333EA;
+    color: #9333EA;
+}
+
+/* ── Roadmap Styles ─────────────────────────────────────────── */
+.roadmap-section {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 32px;
+}
+
+.roadmap-timeline {
+    overflow-x: auto;
+    padding-bottom: 8px;
+}
+
+.roadmap-track {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20px;
+    position: relative;
+    min-width: 700px;
+    padding-top: 60px;
+}
+
+.roadmap-connector {
+    position: absolute;
+    top: 32px;
+    left: calc(12.5% - 0px);
+    right: calc(12.5% - 0px);
+    height: 2px;
+    background: linear-gradient(90deg, #9333EA, var(--color-primary), var(--color-warning), var(--color-success));
+    z-index: 0;
+}
+
+.roadmap-node {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    position: relative;
+    z-index: 1;
+    animation: roadmapFadeIn 0.5s ease forwards;
+    opacity: 0;
+}
+
+@keyframes roadmapFadeIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.roadmap-icon-wrap {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: transform 0.3s;
+}
+.roadmap-node:hover .roadmap-icon-wrap {
+    transform: scale(1.1);
+}
+
+.roadmap-card {
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    width: 100%;
+    transition: box-shadow 0.2s;
+}
+.roadmap-node:hover .roadmap-card {
+    box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+}
+
+.roadmap-phase-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.roadmap-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.roadmap-task {
+    font-size: 12px;
+    color: var(--text-heading);
+    font-weight: 500;
+    margin-bottom: 10px;
+    line-height: 1.5;
+}
+
+.roadmap-milestone {
+    font-size: 11px;
+    color: var(--text-secondary);
+    padding-top: 8px;
+    border-top: 1px solid var(--border-color);
+    font-style: italic;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Animate generate button
+    const form = document.getElementById('predForm');
+    if (form) {
+        form.addEventListener('submit', function() {
+            const btn = document.getElementById('generateBtn');
+            if (btn) {
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> Generating...';
+                btn.disabled = true;
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

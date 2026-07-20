@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% block title %}Business Intelligence{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column gap-5">
+
+    <!-- Page Header -->
+    <div class="d-flex align-items-center justify-content-between mb-4 pb-4 border-bottom">
+        <div>
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <div style="width: 40px; height: 40px; border-radius: var(--radius-md); background: rgba(37,99,235,0.1); color: var(--color-primary); display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                    <i class="bi bi-graph-up-arrow"></i>
+                </div>
+                <h1 class="text-h2 m-0">Business Intelligence</h1>
+            </div>
+            <p class="text-caption text-secondary">Search public business knowledge for similar companies that solved your exact problem.</p>
+        </div>
+        
+        <!-- Action Button to show form if result exists -->
+        {% if bi_result %}
+        <div>
+            <button class="btn btn-outline" onclick="document.getElementById('biForm').classList.toggle('d-none')">
+                <i class="bi bi-search"></i> New Search
+            </button>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Input Form -->
+    <div id="biForm" class="card {% if bi_result %}d-none{% endif %}">
+        <h3 class="text-h3 color-heading mb-4">Search Knowledge Base</h3>
+        <form method="POST" action="{{ url_for('bi') }}">
+            <div class="grid grid-2 gap-4">
+                <div class="form-group col-12">
+                    <label class="form-label color-heading mb-2" style="font-weight: 600;">Describe the Business Problem *</label>
+                    <textarea name="business_problem" class="form-control" rows="3" placeholder="e.g. We are struggling to retain customers past month 3 despite having strong initial signup numbers..." required></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2" style="font-weight: 600;">Industry</label>
+                    <input type="text" name="industry" class="form-control" placeholder="Defaults to your workspace industry" value="{{ form_data.get('industry', '') }}">
+                </div>
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2" style="font-weight: 600;">Company Size</label>
+                    <input type="text" name="company_size" class="form-control" placeholder="Defaults to your workspace size" value="{{ form_data.get('team_size', '') }}">
+                </div>
+            </div>
+            <div class="mt-4 d-flex justify-content-end">
+                <button type="submit" class="btn btn-primary d-flex align-items-center gap-2">
+                    <i class="bi bi-cpu"></i> Retrieve Case Studies
+                </button>
+            </div>
+        </form>
+    </div>
+
+    {% if bi_result and bi_result.success %}
+    
+    <h3 class="text-h3 color-heading mb-3">Observed Information (Similar Cases)</h3>
+    <div class="grid grid-2 gap-4 mb-2">
+        {% for case in bi_result.cases %}
+        <div class="card p-4">
+            <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+                <div>
+                    <h4 class="text-h4 color-heading mb-1">{{ case.company_type }}</h4>
+                    <span class="badge badge-success">Match Score: {{ case.similarity_score }}%</span>
+                </div>
+                <i class="bi bi-briefcase text-secondary" style="font-size: 20px;"></i>
+            </div>
+            
+            <div class="mb-3">
+                <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Problem Faced</div>
+                <p class="text-caption color-heading mb-0">{{ case.problem }}</p>
+            </div>
+            
+            <div class="mb-3">
+                <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Solutions Used</div>
+                <ul class="text-caption color-heading mb-0" style="padding-left: 16px;">
+                    {% for sol in case.solutions %}
+                    <li>{{ sol }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            
+            <div class="mb-3">
+                <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Business Outcome</div>
+                <p class="text-caption color-heading mb-0">{{ case.outcome }}</p>
+            </div>
+            
+            <div class="p-3 rounded" style="background: rgba(245,158,11,0.05); border-left: 3px solid var(--color-warning);">
+                <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700; color: var(--color-warning) !important;">Lesson Learned</div>
+                <p class="text-caption color-heading mb-0" style="font-style: italic;">"{{ case.lessons_learned }}"</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- AI Interpretation -->
+    <div class="mt-4 pt-4 border-top">
+        <h3 class="text-h3 color-heading mb-3 d-flex align-items-center gap-2">
+            <i class="bi bi-robot text-primary"></i> AI Interpretation
+        </h3>
+        
+        <div class="card p-4" style="background: rgba(37,99,235,0.03); border: 1px solid rgba(37,99,235,0.2);">
+            <div class="grid grid-2 gap-5">
+                <div>
+                    <h4 class="text-h4 color-heading mb-3">Relevance to Your Business</h4>
+                    <p class="text-body color-heading">{{ bi_result.ai_interpretation.relevance }}</p>
+                    
+                    <div class="d-flex align-items-center gap-3 mt-4 pt-4 border-top" style="border-color: rgba(37,99,235,0.1);">
+                        <div style="font-size: 24px; font-weight: 700; color: var(--color-primary);">
+                            {{ bi_result.ai_interpretation.confidence }}%
+                        </div>
+                        <div class="text-caption text-secondary">Confidence in these recommendations based on industry parallels.</div>
+                    </div>
+                </div>
+                
+                <div>
+                    <h4 class="text-h4 color-heading mb-3">Recommended Actions</h4>
+                    <div class="d-flex flex-column gap-3 mb-4">
+                        {% for action in bi_result.ai_interpretation.recommended_actions %}
+                        <div class="d-flex align-items-start gap-3">
+                            <div style="margin-top: 2px; color: var(--color-primary);"><i class="bi bi-check-circle-fill"></i></div>
+                            <div class="text-caption color-heading" style="font-weight: 500;">{{ action }}</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    
+                    <h4 class="text-h4 color-heading mb-3">Expected Outcome</h4>
+                    <div class="p-3 rounded" style="background: var(--bg-card); border-left: 3px solid var(--color-success);">
+                        <p class="text-caption color-heading mb-0">{{ bi_result.ai_interpretation.expected_outcome }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    {% endif %}
+
+    <!-- Quick Actions -->
+    <section class="mt-4 pt-4 border-top">
+        <h3 class="text-h4 color-heading mb-4">Quick Actions</h3>
+        <div class="d-flex flex-wrap gap-3">
+            <a href="{{ url_for('intake') }}" class="btn btn-outline d-flex align-items-center gap-2">
+                <i class="bi bi-activity text-primary"></i> Run New Diagnosis
+            </a>
+            <a href="{{ url_for('competitor') }}" class="btn btn-outline d-flex align-items-center gap-2">
+                <i class="bi bi-crosshair text-danger"></i> Competitor Intelligence
+            </a>
+            <a href="{{ url_for('predict') }}" class="btn btn-outline d-flex align-items-center gap-2">
+                <i class="bi bi-magic text-purple" style="color: #9333EA;"></i> Prediction Engine
+            </a>
+        </div>
+    </section>
+
+</div>
+{% endblock %}

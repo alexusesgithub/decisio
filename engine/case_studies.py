@@ -1,5 +1,5 @@
 """
-Monday Clarity AI — Similar Business Case Study Database
+Decisio — Case Studies Module
 =========================================================
 Industry-matched case studies for major business challenges.
 Each case study is evidence-based and anonymized.

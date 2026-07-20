@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column gap-5">
+
+    <!-- Page Header -->
+    <div class="d-flex align-items-center justify-content-between mb-2 pb-4 border-bottom">
+        <div>
+            <div class="d-flex align-items-center gap-3 mb-2">
+                <div style="width: 40px; height: 40px; border-radius: var(--radius-md); background: rgba(107,114,128,0.1); color: var(--color-heading); display: flex; align-items: center; justify-content: center; font-size: 20px;">
+                    <i class="bi bi-gear"></i>
+                </div>
+                <h1 class="text-h2 m-0">Settings</h1>
+            </div>
+            <p class="text-caption text-secondary">Manage your workspace, company profile, and AI preferences.</p>
+        </div>
+        <div>
+            <button class="btn btn-primary d-flex align-items-center gap-2" onclick="document.getElementById('settingsForm').submit()">
+                <i class="bi bi-save"></i> Save Changes
+            </button>
+        </div>
+    </div>
+
+    <!-- Settings Forms -->
+    <form id="settingsForm" method="POST" action="{{ url_for('settings') }}" class="d-flex flex-column gap-5">
+        
+        <!-- Workspace Settings -->
+        <div class="card p-0 overflow-hidden">
+            <div class="p-4 border-bottom" style="background: var(--bg-card);">
+                <h3 class="text-h4 color-heading mb-0 d-flex align-items-center gap-2">
+                    <i class="bi bi-building"></i> Workspace & Company Settings
+                </h3>
+            </div>
+            <div class="p-4 grid grid-2 gap-4">
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2">Company Name</label>
+                    <input type="text" name="company_name" class="form-control" value="{{ company.company_name or 'My Company' }}">
+                </div>
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2">Industry</label>
+                    <input type="text" name="industry" class="form-control" value="{{ company.industry or 'General SaaS' }}">
+                </div>
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2">Primary Business Goal</label>
+                    <select name="business_goal" class="form-control">
+                        <option value="growth" selected>Revenue Growth</option>
+                        <option value="profit">Profitability & Margin</option>
+                        <option value="exit">Exit / Acquisition</option>
+                        <option value="survival">Survival / Turnaround</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label color-heading mb-2">Workspace ID</label>
+                    <input type="text" class="form-control" value="ws_abc123" disabled style="background: var(--bg-body); cursor: not-allowed;">
+                </div>
+            </div>
+        </div>
+
+        <!-- AI & Prediction Preferences -->
+        <div class="card p-0 overflow-hidden">
+            <div class="p-4 border-bottom" style="background: rgba(147,51,234,0.05);">
+                <h3 class="text-h4 color-heading mb-0 d-flex align-items-center gap-2" style="color: #9333EA !important;">
+                    <i class="bi bi-robot"></i> AI Engine Preferences
+                </h3>
+            </div>
+            <div class="p-4 d-flex flex-column gap-4">
+                <div class="d-flex justify-content-between align-items-center border-bottom pb-3">
+                    <div>
+                        <div class="text-body color-heading" style="font-weight: 500;">Aggressive Forecasting</div>
+                        <div class="text-caption text-secondary">Allow the prediction engine to use P75 optimistic bounds for best-case scenarios.</div>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                
+                <div class="d-flex justify-content-between align-items-center border-bottom pb-3">
+                    <div>
+                        <div class="text-body color-heading" style="font-weight: 500;">Competitor Auto-Tracking</div>
+                        <div class="text-caption text-secondary">Automatically refresh intelligence reports when competitors change pricing.</div>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="text-body color-heading" style="font-weight: 500;">Data Completeness Strictness</div>
+                        <div class="text-caption text-secondary">Block AI diagnosis if financial CSV/Excel data is missing.</div>
+                    </div>
+                    <label class="toggle-switch">
+                        <input type="checkbox">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Data Management & Security -->
+        <div class="card p-0 overflow-hidden">
+            <div class="p-4 border-bottom" style="background: rgba(239,68,68,0.05);">
+                <h3 class="text-h4 text-danger mb-0 d-flex align-items-center gap-2">
+                    <i class="bi bi-shield-lock"></i> Security & Data Management
+                </h3>
+            </div>
+            <div class="p-4 grid grid-2 gap-4">
+                <div class="card p-3 border" style="background: var(--bg-card); box-shadow: none;">
+                    <h4 class="text-body color-heading" style="font-weight: 600;">API Keys</h4>
+                    <p class="text-caption text-secondary mb-3">Manage your integrations (Stripe, QuickBooks, Salesforce).</p>
+                    <button type="button" class="btn btn-outline btn-sm w-100">Manage Keys</button>
+                </div>
+                
+                <div class="card p-3 border" style="background: var(--bg-card); box-shadow: none; border-color: rgba(239,68,68,0.3) !important;">
+                    <h4 class="text-body text-danger" style="font-weight: 600;">Data Wipe</h4>
+                    <p class="text-caption text-secondary mb-3">Permanently delete all diagnosis history and uploaded files.</p>
+                    <button type="button" class="btn btn-danger btn-sm w-100">Delete Workspace Data</button>
+                </div>
+            </div>
+        </div>
+
+    </form>
+
+</div>
+
+<!-- Toggle Switch CSS -->
+<style>
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 50px;
+  height: 24px;
+}
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-color: var(--border-color);
+  transition: .4s;
+  border-radius: 24px;
+}
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: .4s;
+  border-radius: 50%;
+}
+input:checked + .slider {
+  background-color: var(--color-success);
+}
+input:checked + .slider:before {
+  transform: translateX(26px);
+}
+</style>
+{% endblock %}
