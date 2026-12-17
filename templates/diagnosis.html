@@ -1,167 +1,244 @@
 {% extends 'base.html' %}
-{% block title %}AI Investigation Center{% endblock %}
+{% block title %}RCTMD Diagnosis & Root Causes - Decisio{% endblock %}
+
+{% block head %}
+<style>
+.root-cause-chain {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    padding-left: 28px;
+}
+.root-cause-chain::before {
+    content: '';
+    position: absolute;
+    left: 10px;
+    top: 14px;
+    bottom: 14px;
+    width: 2px;
+    background: var(--border-color);
+}
+.rc-step {
+    position: relative;
+    margin-bottom: 24px;
+}
+.rc-step:last-child {
+    margin-bottom: 0;
+}
+.rc-node {
+    position: absolute;
+    left: -28px;
+    top: 4px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2px solid var(--color-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--color-primary);
+}
+.rc-step.active .rc-node {
+    background: var(--color-primary);
+    color: #ffffff;
+}
+.rc-step.success .rc-node {
+    background: var(--color-success);
+    border-color: var(--color-success);
+    color: #ffffff;
+}
+.dim-card {
+    border-left: 4px solid var(--border-color);
+    transition: all 0.2s ease;
+}
+.dim-card.top-dim {
+    border-left-color: var(--color-danger);
+    background: rgba(239, 68, 68, 0.02);
+}
+.dim-card.high-dim {
+    border-left-color: var(--color-warning);
+}
+.dim-card.ok-dim {
+    border-left-color: var(--color-success);
+}
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-column gap-5">
+{% include 'components/company_header.html' %}
+{% include 'components/decision_journey.html' %}
 
-    <!-- Page Header -->
-    <div class="d-flex align-items-center justify-content-between mb-2 pb-4 border-bottom">
+<div class="mb-4">
+    <div class="d-flex align-items-center justify-content-between">
         <div>
-            <div class="d-flex align-items-center gap-3 mb-2">
-                <div style="width: 40px; height: 40px; border-radius: var(--radius-md); background: rgba(37,99,235,0.1); color: var(--color-primary); display: flex; align-items: center; justify-content: center; font-size: 20px;">
-                    <i class="bi bi-search"></i>
-                </div>
-                <h1 class="text-h2 m-0">AI Investigation Center</h1>
-            </div>
-            <p class="text-caption text-secondary">A transparent breakdown of the AI's diagnostic findings and reasoning.</p>
+            <h1 class="text-h2 mb-1">RCTMD Business Diagnosis</h1>
+            <p class="text-secondary">Comprehensive multi-dimensional evaluation across Revenue, Cost, Team, Market, and Decision clarity.</p>
         </div>
-        <div class="d-flex gap-3">
-            <a href="{{ url_for('monday') }}" class="btn btn-primary d-flex align-items-center gap-2">
-                <i class="bi bi-calendar-check"></i> View Action Plan
-            </a>
-            <a href="{{ url_for('report') }}" class="btn btn-outline d-flex align-items-center gap-2">
-                <i class="bi bi-file-earmark-text"></i> Export Report
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('priority') }}" class="btn btn-primary px-4 py-2" style="font-weight: 600;">
+                View PRICE Prioritization <i class="bi bi-arrow-right ms-1"></i>
             </a>
         </div>
     </div>
+</div>
 
-    <!-- Overview Stats -->
-    <div class="grid grid-4 gap-4">
-        <div class="card card-sm">
-            <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Final Diagnosis</div>
-            <div class="text-body color-heading" style="font-weight: 600;">{{ results.top_area }} Bottleneck</div>
+<!-- TOP DIAGNOSIS BANNER -->
+<div class="card p-4 border-0 shadow-sm mb-5" style="border-left: 4px solid var(--color-danger) !important; background: var(--color-surface);">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div>
+            <span class="badge badge-danger text-uppercase mb-2" style="letter-spacing: 0.05em;">Primary Operational Bottleneck</span>
+            <h2 class="text-h3 color-heading m-0">{{ results.top_area }} Dimension</h2>
+            <p class="text-body color-heading m-0 mt-2" style="font-weight: 500; max-width: 750px; line-height: 1.5;">
+                {{ results.scores.get(results.top_area, {}).get('diagnosis', 'Primary business risk area requiring focused intervention.') }}
+            </p>
         </div>
-        <div class="card card-sm">
-            <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">AI Confidence</div>
-            <div class="d-flex align-items-center gap-2">
-                {% set conf = results.confidence.score if results.confidence is mapping else results.confidence %}
-                <div class="text-body" style="font-weight: 600; color: {% if conf >= 70 %}var(--color-success){% elif conf >= 50 %}var(--color-warning){% else %}var(--color-danger){% endif %};">{{ conf }}%</div>
-                {% if conf < 70 %}
-                <i class="bi bi-exclamation-triangle text-warning" title="Upload more data to improve confidence"></i>
-                {% endif %}
+        <div class="d-flex align-items-center gap-3">
+            <div class="text-right">
+                <div class="text-tiny text-secondary text-uppercase" style="font-weight: 700;">PRICE Score</div>
+                <div class="text-h2 m-0 color-danger">
+                    {{ results.scores.get(results.top_area, {}).get('priority_score', 15) }}/20
+                </div>
             </div>
-        </div>
-        <div class="card card-sm">
-            <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Data Sources</div>
-            <div class="text-body color-heading" style="font-weight: 600;">
-                {% if session.get('parsed_file') %}CSV/Excel + Questionnaire{% else %}Questionnaire Only{% endif %}
-            </div>
-        </div>
-        <div class="card card-sm">
-            <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Follow-up Qs Asked</div>
-            <div class="text-body color-heading" style="font-weight: 600;">{{ session.get('followup_data', []) | length }}</div>
         </div>
     </div>
+</div>
 
-    <div class="grid grid-3 gap-5">
+<div class="grid grid-3 gap-5 mb-5">
+    
+    <!-- LEFT 2 COLS: 5 RCTMD DIMENSIONS BREAKDOWN -->
+    <div class="col-span-2 d-flex flex-column gap-4">
+        <div class="text-tiny text-uppercase text-secondary" style="font-weight: 700; letter-spacing: 0.08em;">5-Dimensional RCTMD Breakdown</div>
         
-        <!-- Left Column: Context & Timeline -->
-        <div class="col-1 d-flex flex-column gap-4">
+        {% for dim in ['Revenue', 'Cost', 'Team', 'Market', 'Decision'] %}
+            {% set s = results.scores.get(dim, {}) %}
+            {% set ps = s.get('priority_score', 0) %}
+            {% set is_top = (dim == results.top_area) %}
             
-            <div class="card p-4">
-                <h3 class="text-h4 color-heading mb-4">Investigation Timeline</h3>
-                <div class="d-flex flex-column position-relative">
-                    <div style="position: absolute; left: 11px; top: 10px; bottom: 20px; width: 2px; background: var(--border-color); z-index: 0;"></div>
-                    
-                    <div class="d-flex gap-3 mb-4 position-relative" style="z-index: 1;">
-                        <div style="width: 24px; height: 24px; border-radius: 50%; background: var(--color-success); color: white; display: flex; align-items: center; justify-content: center; font-size: 10px; flex-shrink: 0;"><i class="bi bi-check2"></i></div>
-                        <div>
-                            <div class="text-tiny color-heading" style="font-weight: 600;">Data Ingestion</div>
-                            <div class="text-caption text-secondary">Initial inputs received.</div>
-                        </div>
-                    </div>
-                    
-                    <div class="d-flex gap-3 mb-4 position-relative" style="z-index: 1;">
-                        <div style="width: 24px; height: 24px; border-radius: 50%; background: var(--color-success); color: white; display: flex; align-items: center; justify-content: center; font-size: 10px; flex-shrink: 0;"><i class="bi bi-check2"></i></div>
-                        <div>
-                            <div class="text-tiny color-heading" style="font-weight: 600;">Anomaly Detection</div>
-                            <div class="text-caption text-secondary">Identified inconsistencies.</div>
-                        </div>
-                    </div>
-                    
-                    <div class="d-flex gap-3 mb-4 position-relative" style="z-index: 1;">
-                        <div style="width: 24px; height: 24px; border-radius: 50%; background: var(--color-success); color: white; display: flex; align-items: center; justify-content: center; font-size: 10px; flex-shrink: 0;"><i class="bi bi-check2"></i></div>
-                        <div>
-                            <div class="text-tiny color-heading" style="font-weight: 600;">Follow-up Generation</div>
-                            <div class="text-caption text-secondary">Clarifying questions generated.</div>
-                        </div>
-                    </div>
-                    
-                    <div class="d-flex gap-3 position-relative" style="z-index: 1;">
-                        <div style="width: 24px; height: 24px; border-radius: 50%; background: var(--color-primary); color: white; display: flex; align-items: center; justify-content: center; font-size: 10px; flex-shrink: 0;"><i class="bi bi-check2"></i></div>
-                        <div>
-                            <div class="text-tiny color-heading" style="font-weight: 600;">Final Diagnosis</div>
-                            <div class="text-caption text-secondary">PRICE prioritization completed.</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {% if results.missing_data %}
-            <div class="card p-4 border-warning">
-                <h3 class="text-h4 text-warning mb-3 d-flex align-items-center gap-2"><i class="bi bi-exclamation-triangle"></i> Missing Evidence</h3>
-                <ul class="text-caption color-heading mb-0" style="padding-left: 20px;">
-                    {% for gap in results.missing_data %}
-                    <li class="mb-1">{{ gap }}</li>
-                    {% endfor %}
-                </ul>
-            </div>
-            {% endif %}
-            
-        </div>
-        
-        <!-- Right Column: Findings & Root Causes -->
-        <div class="col-2 d-flex flex-column gap-4">
-            
-            <div class="card p-0 overflow-hidden">
-                <div class="p-4 border-bottom d-flex justify-content-between align-items-center" style="background: var(--bg-main);">
-                    <h2 class="text-h3 color-heading m-0">AI Findings & Root Causes</h2>
-                    <span class="badge badge-primary">Ranked by Severity</span>
-                </div>
-                
-                <div class="d-flex flex-column p-4 gap-4">
-                    {% for area, data in results.ranked %}
-                    <div class="p-4 rounded border position-relative" style="background: var(--bg-card); {% if loop.first %}border-color: var(--color-danger) !important;{% endif %}">
-                        {% if loop.first %}
-                        <div style="position: absolute; top: -10px; left: 16px; background: var(--color-danger); color: white; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 12px; text-transform: uppercase;">Primary Root Cause</div>
+            <div class="card p-4 dim-card {% if is_top %}top-dim{% elif ps >= 12 %}high-dim{% else %}ok-dim{% endif %} border-0 shadow-sm">
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi {% if dim == 'Revenue' %}bi-cash-coin text-success{% elif dim == 'Cost' %}bi-pie-chart text-danger{% elif dim == 'Team' %}bi-people text-info{% elif dim == 'Market' %}bi-globe text-primary{% else %}bi-lightbulb text-warning{% endif %}" style="font-size: 1.25rem;"></i>
+                        <h3 class="text-h4 color-heading m-0">{{ dim }}</h3>
+                        {% if is_top %}
+                        <span class="badge badge-danger text-uppercase" style="font-size: 10px;">Primary Root Cause</span>
                         {% endif %}
-                        
-                        <div class="d-flex justify-content-between align-items-start mb-3">
-                            <div class="d-flex align-items-center gap-2">
-                                <i class="bi {{ data.icon | default('bi-bullseye') }} color-{{ data.color | default('primary') }}" style="font-size: 20px;"></i>
-                                <h3 class="text-h4 color-heading m-0">{{ area }}</h3>
-                            </div>
-                            <span class="badge badge-neutral">{{ data.priority_score }} / 20 PRICE Score</span>
-                        </div>
-                        
-                        <p class="text-caption color-heading mb-3">{{ data.diagnosis }}</p>
-                        
-                        {% if data.evidence or loop.first %}
-                        <div class="p-3 rounded mt-3" style="background: var(--bg-main); border: 1px solid var(--border-color);">
-                            <div class="text-tiny text-uppercase text-secondary mb-2" style="font-weight: 700;">Supporting Evidence</div>
-                            {% if data.evidence %}
-                                <div class="text-caption mb-1"><strong>Observation:</strong> {{ data.evidence[0] }}</div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="text-tiny text-secondary">PRICE Score:</span>
+                        <span class="badge {% if ps >= 15 %}badge-danger{% elif ps >= 10 %}badge-warning{% else %}badge-neutral{% endif %}">
+                            {{ ps }}/20
+                        </span>
+                    </div>
+                </div>
+
+                <p class="text-sm color-heading mb-3" style="line-height: 1.5;">{{ s.get('diagnosis', 'No significant bottleneck detected in this dimension.') }}</p>
+
+                <!-- EVIDENCE & SIGNAL -->
+                <div class="grid grid-2 gap-3 pt-3 border-top">
+                    <div>
+                        <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 600;">Key Evidence</div>
+                        <div class="text-caption text-secondary" style="line-height: 1.4;">
+                            {% if s.get('evidence') and s.evidence | length > 0 %}
+                                {{ s.evidence[0] }}
                             {% else %}
-                                <div class="text-caption mb-1"><strong>Observation:</strong> Analyzed from direct founder input and behavioral markers.</div>
+                                Grounded in company questionnaire profile and behavioral markers.
                             {% endif %}
-                            
-                            <div class="text-caption mt-2 pt-2 border-top d-flex gap-3">
-                                <span><strong>P</strong> (Profit Impact): {{ data.P }}</span>
-                                <span><strong>R</strong> (Risk): {{ data.R }}</span>
-                                <span><strong>I</strong> (Immediacy): {{ data.I }}</span>
-                                <span><strong>C</strong> (Confidence): {{ data.C }}</span>
-                                <span><strong>E</strong> (Effort): {{ data.E }}</span>
-                            </div>
                         </div>
-                        {% endif %}
                     </div>
-                    {% endfor %}
+                    <div>
+                        <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 600;">PRICE Vector</div>
+                        <div class="text-caption text-secondary d-flex gap-2">
+                            <span>P:<strong>{{ s.get('P', '-') }}</strong></span>
+                            <span>R:<strong>{{ s.get('R', '-') }}</strong></span>
+                            <span>I:<strong>{{ s.get('I', '-') }}</strong></span>
+                            <span>C:<strong>{{ s.get('C', '-') }}</strong></span>
+                            <span>E:<strong>{{ s.get('E', '-') }}</strong></span>
+                        </div>
+                    </div>
                 </div>
             </div>
-            
-        </div>
+        {% endfor %}
+    </div>
+
+    <!-- RIGHT COL: VISUAL ROOT CAUSE TRACE FLOW -->
+    <div class="d-flex flex-column gap-4">
+        <div class="text-tiny text-uppercase text-secondary" style="font-weight: 700; letter-spacing: 0.08em;">Root Cause Trace Flow</div>
         
+        <div class="card p-4 border-0 shadow-sm bg-white">
+            <h4 class="text-h4 color-heading mb-4" style="font-size: 1.05rem;">Causal Chain to Primary Issue</h4>
+            
+            <div class="root-cause-chain">
+                
+                <!-- 1. SYMPTOM -->
+                <div class="rc-step active">
+                    <div class="rc-node">1</div>
+                    <div class="text-tiny text-uppercase text-secondary" style="font-weight: 700;">Observed Symptom</div>
+                    <div class="text-body color-heading" style="font-weight: 600;">{{ results.top_area }} Bottleneck</div>
+                    <div class="text-caption text-secondary">Performance variance detected in operational/financial indicators.</div>
+                </div>
+
+                <!-- 2. BUSINESS IMPACT -->
+                <div class="rc-step active">
+                    <div class="rc-node">2</div>
+                    <div class="text-tiny text-uppercase text-warning" style="font-weight: 700;">Business Impact</div>
+                    <div class="text-body color-heading" style="font-weight: 600;">Margin & Growth Pressure</div>
+                    <div class="text-caption text-secondary">Compresses operating cash buffer and dampens commercial momentum.</div>
+                </div>
+
+                <!-- 3. POSSIBLE CAUSE -->
+                <div class="rc-step active">
+                    <div class="rc-node">3</div>
+                    <div class="text-tiny text-uppercase text-primary" style="font-weight: 700;">Isolated Root Driver</div>
+                    <div class="text-body color-heading" style="font-weight: 600;">
+                        {{ results.top_area }} Process Execution
+                    </div>
+                    <div class="text-caption text-secondary">{{ results.scores.get(results.top_area, {}).get('diagnosis')[:100] }}...</div>
+                </div>
+
+                <!-- 4. SUPPORTING EVIDENCE -->
+                <div class="rc-step active">
+                    <div class="rc-node">4</div>
+                    <div class="text-tiny text-uppercase text-success" style="font-weight: 700;">Supporting Evidence</div>
+                    <div class="text-body color-heading" style="font-weight: 600;">Verified Ingested Data</div>
+                    <div class="text-caption text-secondary">
+                        PRICE Priority Score: {{ results.scores.get(results.top_area, {}).get('priority_score', 15) }}/20
+                    </div>
+                </div>
+
+                <!-- 5. CONFIDENCE -->
+                <div class="rc-step success">
+                    <div class="rc-node"><i class="bi bi-check"></i></div>
+                    <div class="text-tiny text-uppercase text-success" style="font-weight: 700;">Diagnostic Confidence</div>
+                    <div class="text-h3 color-success m-0" style="font-size: 1.3rem;">
+                        {{ results.confidence.score if results.confidence is mapping else results.confidence }}%
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- WHAT NOT TO DO GUARDRAIL -->
+        {% if results.what_not_todo %}
+        <div class="card p-4 border-0 shadow-sm" style="background: rgba(239, 68, 68, 0.04); border-left: 4px solid var(--color-danger) !important;">
+            <div class="text-tiny text-uppercase text-danger mb-2" style="font-weight: 700; letter-spacing: 0.08em;">
+                <i class="bi bi-slash-circle-fill me-1"></i> What NOT to Do
+            </div>
+            <p class="text-sm color-heading m-0" style="line-height: 1.5; font-weight: 500;">
+                {{ results.what_not_todo }}
+            </p>
+        </div>
+        {% endif %}
+
     </div>
 
 </div>
+
+<div class="d-flex justify-content-between mb-5">
+    <a href="{{ url_for('investigate') }}" class="btn btn-outline-secondary px-4 py-2" style="font-weight: 600;"><i class="bi bi-arrow-left me-2"></i> Back to Investigation</a>
+    <a href="{{ url_for('priority') }}" class="btn btn-primary px-4 py-2" style="font-weight: 600;">Continue to PRICE Prioritization <i class="bi bi-arrow-right ms-2"></i></a>
+</div>
+
 {% endblock %}

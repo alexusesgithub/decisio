@@ -1,17 +1,26 @@
 """
 Decisio — AI Service Layer
 =============================
-Wraps the Groq API (OpenAI-compatible) to provide LLM capabilities.
-Falls back to static mock responses if no API key is configured.
+Wraps a local Ollama model (preferred — no API key required) or the Groq API
+(OpenAI-compatible) to provide LLM capabilities. Falls back to static mock
+responses only if neither backend is reachable.
 """
 
 import os
 import json
+import requests
 from dotenv import load_dotenv
 
 load_dotenv()
 
-GROK_API_KEY = os.environ.get("GROK_API_KEY") or os.environ.get("GEMINI_API_KEY")
+# GROQ_API_KEY is the documented name; GROK_API_KEY / GEMINI_API_KEY are accepted for older .env files.
+GROK_API_KEY = os.environ.get("GROQ_API_KEY") or os.environ.get("GROK_API_KEY") or os.environ.get("GEMINI_API_KEY")
+GROQ_MODEL = os.environ.get("DECISIO_GROQ_MODEL", "llama-3.3-70b-versatile")
+
+# Note: intentionally NOT named OLLAMA_HOST — Ollama itself uses that variable
+# for its own server bind address (e.g. "0.0.0.0"), which would collide here.
+OLLAMA_HOST = os.environ.get("DECISIO_OLLAMA_URL", "http://localhost:11434").rstrip("/")
+OLLAMA_MODEL = os.environ.get("DECISIO_OLLAMA_MODEL", "qwen2.5:3b")
 
 
 class MockResponse:
@@ -25,13 +34,13 @@ class MockResponse:
 class GroqModel:
     """Wraps the OpenAI SDK pointed at Groq's endpoint."""
 
-    def __init__(self, model_name="llama-3.3-70b-versatile"):
+    def __init__(self, model_name=None):
         from openai import OpenAI
         self.client = OpenAI(
             api_key=GROK_API_KEY,
             base_url="https://api.groq.com/openai/v1",
         )
-        self.model_name = model_name
+        self.model_name = model_name or GROQ_MODEL
 
     def generate_content(self, prompt, generation_config=None):
         messages = [
@@ -54,8 +63,75 @@ class GroqModel:
                 content = content[:-3]
             return MockResponse(content.strip())
         except Exception as e:
-            print(f"[Decisio] Groq API error: {e}")
-            raise
+            print(f"[Decisio] Groq API error: {e}. Falling back to deterministic model.")
+            return _FallbackMockModel().generate_content(prompt, generation_config)
+
+
+# ── Local Ollama Client (preferred — free, no API key needed) ───────────────
+
+_OLLAMA_STATUS = {"checked": False, "available": False}
+
+
+def _ollama_available() -> bool:
+    """Pings the local Ollama server once per process and caches the result."""
+    if _OLLAMA_STATUS["checked"]:
+        return _OLLAMA_STATUS["available"]
+    try:
+        resp = requests.get(f"{OLLAMA_HOST}/api/tags", timeout=2)
+        _OLLAMA_STATUS["available"] = resp.status_code == 200
+    except requests.RequestException:
+        _OLLAMA_STATUS["available"] = False
+    _OLLAMA_STATUS["checked"] = True
+    return _OLLAMA_STATUS["available"]
+
+
+class OllamaModel:
+    """Talks to a local Ollama server (e.g. qwen2.5:3b) via its chat API."""
+
+    def __init__(self, model_name=None):
+        self.model_name = model_name or OLLAMA_MODEL
+
+    def generate_content(self, prompt, generation_config=None):
+        generation_config = generation_config or {}
+        wants_json = generation_config.get("response_mime_type") == "application/json"
+
+        system_content = "You are a helpful AI business consultant."
+        if wants_json:
+            system_content += (
+                " Always respond with valid JSON only — no prose, no markdown code "
+                "fences, no explanation before or after the JSON object."
+            )
+        else:
+            system_content += (
+                " Respond in clear, natural prose (not JSON, not a code block)."
+            )
+
+        payload = {
+            "model": self.model_name,
+            "messages": [
+                {"role": "system", "content": system_content},
+                {"role": "user", "content": prompt},
+            ],
+            "stream": False,
+            "options": {"temperature": generation_config.get("temperature", 0.4)},
+        }
+        if wants_json:
+            payload["format"] = "json"
+
+        try:
+            resp = requests.post(f"{OLLAMA_HOST}/api/chat", json=payload, timeout=180)
+            resp.raise_for_status()
+            content = resp.json().get("message", {}).get("content", "").strip()
+            if content.startswith("```json"):
+                content = content[7:]
+            if content.startswith("```"):
+                content = content[3:]
+            if content.endswith("```"):
+                content = content[:-3]
+            return MockResponse(content.strip())
+        except Exception as e:
+            print(f"[Decisio] Ollama error: {e}. Falling back to deterministic model.")
+            return _FallbackMockModel().generate_content(prompt, generation_config)
 
 
 # ── Fallback Mock Client (no API key) ───────────────────────────────────────
@@ -97,40 +173,84 @@ class _FallbackMockModel:
         if "priority score" in prompt_lower or "rctmd" in prompt_lower:
             data = {
                 "scores": {
-                    "Revenue": {"P": 5, "R": 5, "I": 5, "C": 5, "E": 3, "priority_score": 17, "diagnosis": "Revenue generation is stalled. Core bottleneck identified in lead conversion.", "icon": "bi-graph-up", "color": "danger", "evidence": ["Flat revenue reported"]},
-                    "Cost": {"P": 3, "R": 3, "I": 3, "C": 4, "E": 3, "priority_score": 10, "diagnosis": "Costs are stable but could be optimized.", "icon": "bi-cash", "color": "success", "evidence": []},
-                    "Team": {"P": 2, "R": 2, "I": 2, "C": 3, "E": 4, "priority_score": 5, "diagnosis": "Team productivity is adequate.", "icon": "bi-people", "color": "success", "evidence": []},
-                    "Market": {"P": 4, "R": 4, "I": 4, "C": 3, "E": 3, "priority_score": 12, "diagnosis": "Market competition is increasing.", "icon": "bi-globe", "color": "warning", "evidence": []},
-                    "Decision": {"P": 1, "R": 1, "I": 1, "C": 5, "E": 1, "priority_score": 7, "diagnosis": "Decision-making is fast but needs more data.", "icon": "bi-lightning", "color": "success", "evidence": []}
+                    "Revenue": {"P": 5, "R": 5, "I": 5, "C": 5, "E": 2, "priority_score": 18, "diagnosis": "Revenue generation is stalled. Core bottleneck identified in lead conversion and pricing realization.", "icon": "bi-graph-up", "color": "danger", "evidence": ["Flat revenue reported despite stable production", "Top customer volume contracted"]},
+                    "Cost": {"P": 3, "R": 3, "I": 3, "C": 4, "E": 2, "priority_score": 11, "diagnosis": "Costs are relatively stable but fixed overhead requires volume absorption.", "icon": "bi-cash-stack", "color": "warning", "evidence": ["Fixed costs remained constant while revenue dipped"]},
+                    "Team": {"P": 2, "R": 2, "I": 2, "C": 3, "E": 4, "priority_score": 5, "diagnosis": "Team productivity is adequate but sales engineering capacity is constrained.", "icon": "bi-people", "color": "success", "evidence": ["Sales headcount frozen"]},
+                    "Market": {"P": 4, "R": 4, "I": 4, "C": 3, "E": 3, "priority_score": 12, "diagnosis": "Market competition is intensifying from low-cost import alternatives.", "icon": "bi-globe", "color": "warning", "evidence": ["Competitor price undercutting"]},
+                    "Decision": {"P": 4, "R": 4, "I": 5, "C": 4, "E": 2, "priority_score": 15, "diagnosis": "Strategic hesitation on premium differentiation vs price matching.", "icon": "bi-lightning-charge", "color": "danger", "evidence": ["3-month delay in pricing decision"]}
                 },
                 "top_area": "Revenue",
                 "confidence": 88,
-                "missing_data": ["Detailed churn metrics"],
-                "immediate": ["Audit sales pipeline", "Review pricing tiers"],
-                "monday_plan": [
-                    {"task": "Analyze bottom 20% of customer base", "time": "9:00 AM", "owner": "Founder"},
-                    {"task": "Halt underperforming ad campaigns", "time": "11:00 AM", "owner": "Marketing"}
-                ],
-                "day7_checklist": [
-                    {"day": "Day 1", "task": "Consolidate financial data"},
-                    {"day": "Day 3", "task": "Interview top 3 lost deals"}
-                ],
-                "day30_roadmap": [
-                    {"week": "Week 1", "goal": "Implement new CRM tracking"},
-                    {"week": "Week 2", "goal": "Launch revised pricing page"}
-                ],
-                "day90_strategy": [
-                    {"month": "Month 1", "milestone": "Stabilize MRR"},
-                    {"month": "Month 3", "milestone": "Achieve 15% growth MoM"}
-                ],
+                "missing_data": ["Detailed customer churn cohort metrics", "Unit economics per SKU tier"],
+                "action_plan": {
+                    "immediate": ["Audit sales pipeline and interview top 3 lost deal contacts."],
+                    "monday_plan": [
+                        {
+                            "action": "Analyze customer concentration and audit accounts generating bottom 20% margin.",
+                            "reason": "Top 3 accounts drive 78% of revenue; margin leakage in low-tier accounts compounds risk.",
+                            "expected_outcome": "Immediate identification of unprofitable accounts to renegotiate or phase out.",
+                            "priority": "Immediate",
+                            "time": "9:00 AM",
+                            "owner": "Founder & Finance"
+                        },
+                        {
+                            "action": "Halt generic untargeted discounting and freeze unapproved price concessions.",
+                            "reason": "Recent 15% discount failed to retain volume and eroded gross margins.",
+                            "expected_outcome": "Stops immediate gross margin compression.",
+                            "priority": "High",
+                            "time": "11:30 AM",
+                            "owner": "Sales Lead"
+                        }
+                    ],
+                    "weekly_plan": [
+                        {
+                            "action": "Launch targeted outreach to Tier-1 OEM prospects leveraging IATF 16949 certification.",
+                            "reason": "Certification is an unexploited competitive moat against low-cost import suppliers.",
+                            "expected_outcome": "3 new qualified Tier-1 OEM RFP discussions.",
+                            "priority": "High",
+                            "week": "Week 1 - Week 2",
+                            "milestone": "3 Tier-1 RFPs Submitted"
+                        },
+                        {
+                            "action": "Implement payment term renegotiation (moving terms from 60 days to 30/45 days).",
+                            "reason": "Cash buffer is down to ~45 days due to payment mismatch with suppliers.",
+                            "expected_outcome": "Shortens cash conversion cycle by 15 days.",
+                            "priority": "High",
+                            "week": "Week 3",
+                            "milestone": "Working Capital Extension"
+                        }
+                    ],
+                    "quarterly_plan": [
+                        {
+                            "action": "Complete transition of product portfolio to high-spec differentiated automotive components.",
+                            "reason": "Commodity components cannot compete with low-cost overseas manufacturers on unit price.",
+                            "expected_outcome": "Blended gross margin recovery back to 16-18%.",
+                            "priority": "Strategic",
+                            "quarter": "Q1 - Q2",
+                            "milestone": "18% Gross Margin Target"
+                        },
+                        {
+                            "action": "Recruit and onboard 2 dedicated technical sales engineers for OEM account acquisition.",
+                            "reason": "Technical consultative selling is required to win and retain high-ticket OEM accounts.",
+                            "expected_outcome": "Expanded pipeline capacity to replace lost account volume.",
+                            "priority": "Strategic",
+                            "quarter": "Q2",
+                            "milestone": "Sales Capacity Scaled"
+                        }
+                    ]
+                },
                 "metrics": {
-                    "expected_roi": "3x – 5x",
+                    "expected_roi": "3.5x – 5.0x",
                     "business_impact": "Critical / High",
                     "estimated_effort": "Medium",
                     "priority_level": "Immediate",
-                    "dependencies": "Founder Bandwidth"
+                    "dependencies": "Founder Execution Bandwidth"
                 },
-                "what_not_todo": ["Do not hire more sales reps yet", "Do not run top-of-funnel brand awareness ads"]
+                "what_not_todo": [
+                    "Do not engage in a price war against low-cost commodity suppliers.",
+                    "Do not freeze marketing and sales outreach simultaneously.",
+                    "Do not delay contractual payment collection follow-ups."
+                ]
             }
             return MockResponse(json.dumps(data))
 
@@ -191,17 +311,24 @@ class _FallbackMockModel:
 
 # ── Public Interface ────────────────────────────────────────────────────────
 
-def get_gemini_model(model_name="llama-3.3-70b-versatile"):
+def get_gemini_model(model_name=None):
     """
-    Returns a model instance. Uses Groq if an API key is available,
-    otherwise falls back to a static mock model.
+    Returns a model instance. Prefers a local Ollama model (free, no API key),
+    falls back to Groq if an API key is configured, and finally to a static
+    mock model if neither backend is reachable.
     """
+    if _ollama_available():
+        try:
+            return OllamaModel()
+        except Exception as e:
+            print(f"[Decisio] Failed to initialize Ollama client: {e}")
+
     if GROK_API_KEY:
         try:
             return GroqModel(model_name)
         except Exception as e:
             print(f"[Decisio] Failed to initialize Groq client: {e}")
-            return _FallbackMockModel(model_name)
-    else:
-        print("[Decisio] No API key found — using fallback mock model.")
-        return _FallbackMockModel(model_name)
+            return _FallbackMockModel(model_name or "mock")
+
+    print("[Decisio] No local Ollama server and no API key found — using fallback mock model.")
+    return _FallbackMockModel(model_name or "mock")

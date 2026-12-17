@@ -1,0 +1,335 @@
+{% extends 'base.html' %}
+{% block title %}Business Investigation & Diagnosis - Decisio{% endblock %}
+
+{% block head %}
+<style>
+.investigation-step-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--color-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 12px 20px;
+    margin-bottom: 24px;
+}
+.analyst-box {
+    border-left: 4px solid var(--color-primary);
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 24px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+}
+.analyst-stage-tag {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--color-primary);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.option-chip {
+    background: #ffffff;
+    border: 1px solid var(--border-color);
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--color-heading);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.option-chip:hover {
+    border-color: var(--color-primary);
+    background: rgba(37,99,235,0.05);
+    color: var(--color-primary);
+}
+.rctmd-bar {
+    height: 10px;
+    background: var(--color-surface);
+    border-radius: 6px;
+    overflow: hidden;
+    flex-grow: 1;
+    margin: 0 16px;
+}
+.rctmd-fill {
+    height: 100%;
+    background: var(--color-primary);
+    border-radius: 6px;
+}
+.loading-overlay {
+    display: none;
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(255,255,255,0.85);
+    backdrop-filter: blur(2px);
+    z-index: 50;
+    border-radius: 8px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+{% include 'components/company_header.html' %}
+{% include 'components/decision_journey.html' %}
+
+{% set latest_q_data = investigation.questions[-1] if investigation.questions else {} %}
+{% set is_active_question = (investigation.phase == 'investigation' and latest_q_data.get('next_question')) %}
+{% set confidence = latest_q_data.get('confidence_score', 82) if latest_q_data else (investigation.diagnosis.get('confidence', {}).get('score', 82) if investigation.diagnosis.get('confidence') is mapping else 82) %}
+
+<div id="investigate-app" class="position-relative mb-5">
+    
+    <!-- LOADING STATE -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="spinner-border text-primary mb-3" role="status" style="width: 2.5rem; height: 2.5rem;"></div>
+        <h4 class="text-h4 color-heading mb-1" id="loadingTitle">Updating Business Diagnosis...</h4>
+        <p class="text-caption text-secondary" id="loadingSub">Synthesizing behavioral signals and isolating root causes</p>
+    </div>
+
+    <!-- HEADER & STATUS -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-4 gap-3">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="badge {% if is_active_question %}badge-warning{% else %}badge-success{% endif %} text-uppercase" style="letter-spacing: 0.05em;">
+                    {% if is_active_question %}Active Investigation{% else %}Diagnosis Finalized{% endif %}
+                </span>
+                <span class="text-tiny text-secondary">• Stage: Root-Cause Isolation</span>
+            </div>
+            <h1 class="text-h2 m-0">Business Diagnosis & Investigation</h1>
+        </div>
+        <div class="d-flex align-items-center gap-3 bg-white p-3 border rounded shadow-sm">
+            <div class="text-right">
+                <div class="text-tiny text-secondary text-uppercase" style="font-weight: 700;">Diagnosis Confidence</div>
+                <div class="text-h3 m-0 {% if confidence >= 80 %}color-success{% elif confidence >= 60 %}color-warning{% else %}color-danger{% endif %}">
+                    {{ confidence }}%
+                </div>
+            </div>
+            <div style="font-size: 2rem; color: {% if confidence >= 80 %}var(--color-success){% elif confidence >= 60 %}var(--color-warning){% else %}var(--color-danger){% endif %};">
+                <i class="bi {% if confidence >= 80 %}bi-shield-check{% elif confidence >= 60 %}bi-shield-exclamation{% else %}bi-shield-slash{% endif %}"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7-STAGE AI ANALYST REASONING HUB -->
+    <div class="card p-0 overflow-hidden border-0 shadow-sm mb-5">
+        <div class="px-4 py-3 border-bottom bg-light d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-cpu text-primary"></i>
+                <span class="text-tiny text-uppercase color-heading" style="font-weight: 700; letter-spacing: 0.08em;">Explainable AI Analyst Reasoning</span>
+            </div>
+            <span class="text-tiny text-secondary">Grounded in verified company data</span>
+        </div>
+
+        <div class="p-4 d-flex flex-column gap-4 bg-white">
+            
+            <!-- 1. WHAT WE OBSERVED -->
+            <div>
+                <div class="analyst-stage-tag"><i class="bi bi-eye"></i> 1. What We Observed</div>
+                <div class="text-body color-heading" style="font-weight: 600; font-size: 1.05rem; line-height: 1.6;">
+                    {{ latest_q_data.get('observed') or (investigation.behavioral_signals.patterns[0].description if investigation.behavioral_signals.patterns else 'Historical financial and operational trends evaluated across periods.') }}
+                </div>
+            </div>
+
+            <!-- 2. WHY IT MATTERS -->
+            <div class="pt-3 border-top">
+                <div class="analyst-stage-tag text-warning"><i class="bi bi-exclamation-triangle"></i> 2. Why It Matters</div>
+                <div class="text-sm color-heading" style="line-height: 1.6;">
+                    {{ latest_q_data.get('why_it_matters') or 'Creates compounding margin compression risk and reduces decision lead time if left unaddressed.' }}
+                </div>
+            </div>
+
+            <!-- 3. POSSIBLE DRIVER -->
+            <div class="pt-3 border-top">
+                <div class="analyst-stage-tag"><i class="bi bi-diagram-3"></i> 3. What May Be Causing It</div>
+                <div class="text-sm color-heading" style="line-height: 1.6; font-weight: 500;">
+                    {{ latest_q_data.get('possible_driver') or 'Operational friction in customer retention and pricing defense against market competitors.' }}
+                </div>
+            </div>
+
+            <!-- 4. SUPPORTING EVIDENCE -->
+            <div class="pt-3 border-top">
+                <div class="analyst-stage-tag text-success"><i class="bi bi-check-circle"></i> 4. What Evidence Supports It</div>
+                <div class="grid grid-2 gap-3 mt-2">
+                    {% if latest_q_data.get('evidence') %}
+                        {% for ev in latest_q_data.evidence %}
+                        <div class="p-3 rounded bg-light border text-sm color-heading">
+                            <i class="bi bi-arrow-right-short text-primary me-1"></i> {{ ev }}
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        {% for signal in investigation.behavioral_signals.signals[:4] %}
+                        <div class="p-3 rounded bg-light border text-sm color-heading">
+                            <strong>{{ signal.metric }}:</strong> {{ signal.value }} 
+                            <span class="ms-1" style="color: {% if signal.trend == 'increasing' %}var(--color-success){% elif signal.trend == 'decreasing' %}var(--color-danger){% else %}var(--color-warning){% endif %};">
+                                ({% if signal.trend == 'increasing' %}↑{% elif signal.trend == 'decreasing' %}↓{% else %}~{% endif %} {{ signal.trend }})
+                            </span>
+                        </div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 5. WHAT IS STILL UNKNOWN -->
+            {% if is_active_question and latest_q_data.get('missing_information') %}
+            <div class="pt-3 border-top">
+                <div class="analyst-stage-tag text-secondary"><i class="bi bi-question-circle"></i> 5. What Is Still Unknown</div>
+                <div class="text-sm text-secondary" style="line-height: 1.5;">
+                    {{ latest_q_data.get('missing_information') }}
+                </div>
+            </div>
+            {% endif %}
+
+        </div>
+    </div>
+
+    <!-- TARGETED QUESTION (MAX 3) OR INVESTIGATION COMPLETE -->
+    {% if is_active_question %}
+        {% set q = latest_q_data.next_question %}
+        {% set question_index = investigation.answers | length + 1 %}
+        
+        <div class="card p-4 border-0 shadow-sm mb-5" style="border-left: 4px solid var(--color-primary) !important; background: var(--color-surface);">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge badge-primary text-uppercase" style="letter-spacing: 0.05em;">Targeted Clarification</span>
+                    <span class="text-tiny text-secondary" style="font-weight: 600;">Question {{ question_index }} of 3</span>
+                </div>
+                <span class="text-tiny text-secondary"><i class="bi bi-info-circle me-1"></i> Limited to 3 high-impact questions</span>
+            </div>
+
+            <p class="text-secondary text-sm mb-3" style="line-height: 1.5;"><strong>Why we are asking:</strong> {{ q.why }}</p>
+            
+            <h3 class="text-h3 color-heading mb-4" style="font-size: 1.25rem;">{{ q.question }}</h3>
+            
+            <!-- OPTION CHIPS -->
+            <div class="d-flex flex-wrap gap-2 mb-4">
+                {% for opt in q.options %}
+                <button type="button" class="option-chip" onclick="submitAnswer('{{ opt }}')">
+                    {{ opt }}
+                </button>
+                {% endfor %}
+            </div>
+
+            <!-- CUSTOM WRITTEN INPUT -->
+            <div class="d-flex gap-2" style="max-width: 500px;">
+                <input type="text" id="manual-answer" class="form-control" placeholder="Or type your specific answer...">
+                <button class="btn btn-primary px-4" onclick="submitManualAnswer()">Submit</button>
+            </div>
+        </div>
+
+    {% else %}
+        
+        <!-- INVESTIGATION COMPLETE BANNER -->
+        <div class="card p-4 border-0 shadow-sm mb-5" style="background: rgba(16,185,129,0.04); border-left: 4px solid var(--color-success) !important;">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                <div>
+                    <div class="text-tiny text-uppercase text-success mb-1" style="font-weight: 700; letter-spacing: 0.08em;"><i class="bi bi-check-circle-fill me-1"></i> Root Cause Isolated</div>
+                    <h3 class="text-h4 color-heading m-0">Investigation Complete — Ready for Strategic Prioritization</h3>
+                    <p class="text-caption text-secondary m-0 mt-1">Grounded evidence has successfully prioritized your primary business bottleneck.</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('diagnosis') }}" class="btn btn-outline-secondary px-3 py-2" style="font-weight: 600;">View RCTMD Details</a>
+                    <a href="{{ url_for('priority') }}" class="btn btn-primary px-4 py-2" style="font-weight: 600;">Proceed to PRICE Priority <i class="bi bi-arrow-right ms-1"></i></a>
+                </div>
+            </div>
+        </div>
+
+    {% endif %}
+
+    <!-- RCTMD HEALTH BREAKDOWN -->
+    {% if investigation.diagnosis and investigation.diagnosis.scores %}
+    <div class="card p-4 mb-5 border-0 shadow-sm">
+        <div class="d-flex align-items-center justify-content-between mb-4">
+            <h4 class="text-tiny text-uppercase text-secondary m-0" style="font-weight: 700; letter-spacing: 0.08em;">RCTMD Business Health Scores</h4>
+            <span class="text-tiny text-secondary">Ranked by Priority & Risk Exposure</span>
+        </div>
+        
+        <div class="d-flex flex-column gap-3">
+            {% for dim in ['Revenue', 'Cost', 'Team', 'Market', 'Decision'] %}
+                {% set score_data = investigation.diagnosis.scores.get(dim, {}) %}
+                {% set priority = score_data.get('priority_score', 0) %}
+                {% set percent = (priority * 5) %}
+                <div class="d-flex align-items-center">
+                    <span style="width: 120px; font-weight: 600;" class="color-heading">{{ dim }}</span>
+                    <div class="rctmd-bar">
+                        <div class="rctmd-fill" style="width: {{ percent }}%; background: {% if percent >= 75 %}var(--color-danger){% elif percent >= 50 %}var(--color-warning){% else %}var(--color-success){% endif %};"></div>
+                    </div>
+                    <span style="width: 70px; text-align: right; font-weight: 700;" class="color-heading">{{ priority }}/20</span>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <!-- POSSIBLE ROOT CAUSES -->
+    <div class="card p-4 mb-5 border-0 shadow-sm">
+        <h4 class="text-tiny text-uppercase text-secondary mb-4" style="font-weight: 700; letter-spacing: 0.08em;">Isolated Root Causes</h4>
+        
+        <div class="grid grid-2 gap-4">
+            {% for area, data in investigation.diagnosis.top3 %}
+            <div class="p-4 border rounded" style="background: rgba(37,99,235,0.02); border-color: rgba(37,99,235,0.12) !important;">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h5 class="text-h4 m-0" style="color: var(--color-primary); font-size: 1.1rem;">{{ loop.index }}. {{ area }}</h5>
+                    <span class="badge badge-primary">PRICE: {{ data.priority_score }}/20</span>
+                </div>
+                <p class="text-secondary text-sm m-0 mt-2" style="line-height: 1.5;">{{ data.diagnosis }}</p>
+                {% if data.evidence %}
+                <div class="mt-3 pt-3 border-top text-tiny text-secondary">
+                    <i class="bi bi-search me-1"></i> {{ data.evidence[0] if data.evidence | length > 0 else 'Derived from behavioral trends' }}
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- PAST Q&A RECORD (IF ANY) -->
+    {% if investigation.answers %}
+    <div class="card p-4 border-0 shadow-sm mb-5">
+        <div class="text-tiny text-uppercase text-secondary mb-3" style="font-weight: 700; letter-spacing: 0.08em;">Investigation Inputs History</div>
+        <div class="d-flex flex-column gap-3">
+            {% for qa in investigation.answers %}
+            <div class="p-3 rounded bg-light border">
+                <div class="text-caption text-secondary mb-1"><strong>Clarification #{{ loop.index }}:</strong> {{ qa.q }}</div>
+                <div class="text-sm color-heading" style="font-weight: 600;"><i class="bi bi-arrow-return-right me-1 text-primary"></i> {{ qa.a }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+
+<script>
+async function submitAnswer(answer) {
+    if(!answer) return;
+    
+    const overlay = document.getElementById('loadingOverlay');
+    overlay.style.display = 'flex';
+    
+    try {
+        const res = await fetch('{{ url_for("api_investigate_answer") }}', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({answer: answer})
+        });
+        const data = await res.json();
+        window.location.reload();
+    } catch(e) {
+        console.error(e);
+        alert('Error recording clarification answer.');
+        overlay.style.display = 'none';
+    }
+}
+
+function submitManualAnswer() {
+    const val = document.getElementById('manual-answer').value.trim();
+    if(val) submitAnswer(val);
+}
+</script>
+{% endblock %}

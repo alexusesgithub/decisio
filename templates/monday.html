@@ -1,802 +1,248 @@
 {% extends 'base.html' %}
-{% block title %}Monday Action Plan{% endblock %}
-
+{% block title %}Action Plan — Decisio{% endblock %}
 {% block content %}
-<div class="d-flex flex-column gap-5">
+{% include 'components/company_header.html' %}
+{% include 'components/decision_journey.html' %}
 
-    <!-- Page Header -->
-    <div class="d-flex align-items-center justify-content-between mb-2 pb-4 border-bottom">
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h1 class="text-h2 mb-1">Decision Action Plan</h1>
+        <p class="text-secondary">Execution roadmap to resolve the <strong>{{ results.top_area }}</strong> bottleneck based on your diagnostic evidence.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('simulate') }}" class="btn btn-outline-secondary d-flex align-items-center gap-2">
+            <i class="bi bi-sliders"></i> Test Scenarios
+        </a>
+        <a href="{{ url_for('report') }}" class="btn btn-primary d-flex align-items-center gap-2">
+            <i class="bi bi-file-earmark-text"></i> Final Decision Report
+        </a>
+    </div>
+</div>
+
+{% if not results or not results.get('action_plan') %}
+<div class="card text-center p-5 border-0 shadow-sm mb-5" style="background: rgba(37,99,235,0.02);">
+    <div style="font-size: 3rem; color: var(--color-primary); opacity: 0.5; margin-bottom: 20px;"><i class="bi bi-calendar-check"></i></div>
+    <h4 class="text-h4 color-heading mb-3">Action Plan Not Generated Yet</h4>
+    <p class="text-body text-secondary" style="max-width: 500px; margin: 0 auto;">Complete your Business Diagnosis to generate a tailored execution roadmap.</p>
+    <a href="{{ url_for('investigate') }}" class="btn btn-primary mt-4">Go to Diagnosis</a>
+</div>
+{% else %}
+
+<!-- Diagnostic Summary Banner -->
+<div class="card p-4 border-0 shadow-sm mb-4" style="background: linear-gradient(135deg, rgba(37,99,235,0.08), rgba(37,99,235,0.02)); border-left: 4px solid var(--color-primary) !important;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
-            <div class="d-flex align-items-center gap-3 mb-2">
-                <div style="width: 40px; height: 40px; border-radius: var(--radius-md); background: rgba(34,197,94,0.1); color: var(--color-success); display: flex; align-items: center; justify-content: center; font-size: 20px;">
-                    <i class="bi bi-calendar2-check"></i>
-                </div>
-                <h1 class="text-h2 m-0">Monday Action Plan</h1>
-            </div>
-            <p class="text-caption text-secondary">A highly prioritized, step-by-step roadmap to resolve your primary bottleneck.</p>
-        </div>
-        <div class="d-flex gap-2">
-            <button class="btn btn-outline d-flex align-items-center gap-2" onclick="window.print()">
-                <i class="bi bi-printer"></i> Print
-            </button>
-            <a href="{{ url_for('report') }}" class="btn btn-outline d-flex align-items-center gap-2">
-                <i class="bi bi-download"></i> Export PDF
-            </a>
-        </div>
-    </div>
-
-    <!-- Strategic Overview Grid -->
-    <div class="grid grid-4 gap-4">
-        {% set metrics = results.get('metrics', {}) %}
-        <div class="card card-sm">
-            <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Priority Level</div>
-            <div class="text-body color-heading" style="font-weight: 600;">{{ metrics.get('priority_level', 'Next 30 Days') }}</div>
-        </div>
-        <div class="card card-sm">
-            <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Estimated Effort</div>
-            <div class="text-body color-heading" style="font-weight: 600;">{{ metrics.get('estimated_effort', 'Medium') }}</div>
-        </div>
-        <div class="card card-sm">
-            <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Expected ROI</div>
-            <div class="text-body color-heading" style="font-weight: 600; color: var(--color-success) !important;">{{ metrics.get('expected_roi', 'High') }}</div>
-        </div>
-        <div class="card card-sm">
-            <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Dependencies</div>
-            <div class="text-body color-heading" style="font-weight: 600;">{{ metrics.get('dependencies', 'Founder Bandwidth') }}</div>
-        </div>
-    </div>
-
-    <!-- Immediate & Monday Priorities -->
-    <div class="grid grid-2 gap-5">
-        
-        <!-- Immediate Actions -->
-        <div class="card p-0 overflow-hidden" style="border: 2px solid var(--color-danger);">
-            <div class="p-4 border-bottom d-flex align-items-center gap-2" style="background: rgba(239,68,68,0.05);">
+            <div class="text-tiny text-uppercase text-primary mb-1" style="font-weight: 700; letter-spacing: 0.08em;">Primary Diagnostic Bottleneck</div>
+            <h3 class="text-h3 color-heading m-0 d-flex align-items-center gap-2">
                 <i class="bi bi-exclamation-octagon-fill text-danger"></i>
-                <h3 class="text-h4 color-heading mb-0">Immediate Triage (Today)</h3>
+                {{ results.top_area }} Dimension
+            </h3>
+        </div>
+        <div class="d-flex flex-wrap gap-4 text-sm">
+            <div>
+                <span class="text-tiny text-secondary d-block text-uppercase" style="font-weight: 600;">PRICE Priority Score</span>
+                <span class="badge badge-danger" style="font-size: 0.9rem;">{{ results.scores.get(results.top_area, {}).get('priority_score', 15) }} / 20</span>
             </div>
-            <div class="p-4 d-flex flex-column gap-3">
-                {% for action in results.get('immediate', []) %}
-                <label class="action-check-item d-flex align-items-start gap-3 p-3 rounded" style="background: var(--bg-main); cursor: pointer; border: 1px solid var(--border-color);">
-                    <input type="checkbox" class="form-check-input mt-1 plan-checkbox" style="transform: scale(1.2);" onchange="updateCheckProgress()">
-                    <span class="text-body color-heading" style="font-weight: 500;">{{ action }}</span>
-                </label>
-                {% endfor %}
+            <div>
+                <span class="text-tiny text-secondary d-block text-uppercase" style="font-weight: 600;">AI Confidence</span>
+                <span class="text-body" style="font-weight: 700; color: var(--color-success);">{{ results.confidence }}%</span>
+            </div>
+            <div>
+                <span class="text-tiny text-secondary d-block text-uppercase" style="font-weight: 600;">Expected ROI</span>
+                <span class="text-body" style="font-weight: 700;">{{ results.metrics.get('expected_roi', '3x – 5x') }}</span>
+            </div>
+            <div>
+                <span class="text-tiny text-secondary d-block text-uppercase" style="font-weight: 600;">Estimated Effort</span>
+                <span class="text-body" style="font-weight: 700;">{{ results.metrics.get('estimated_effort', 'Medium') }}</span>
             </div>
         </div>
-        
-        <!-- Monday Priorities -->
-        <div class="card p-0 overflow-hidden" style="border: 2px solid var(--color-primary);">
-            <div class="p-4 border-bottom d-flex align-items-center gap-2" style="background: rgba(37,99,235,0.05);">
-                <i class="bi bi-calendar-event-fill text-primary"></i>
-                <h3 class="text-h4 color-heading mb-0">Monday Priorities</h3>
-            </div>
-            <div class="p-4 d-flex flex-column gap-3">
-                {% for item in results.get('monday_plan', []) %}
-                <label class="action-check-item d-flex align-items-start gap-3 p-3 rounded" style="background: var(--bg-main); cursor: pointer; border: 1px solid var(--border-color);">
-                    <input type="checkbox" class="form-check-input mt-1 plan-checkbox" style="transform: scale(1.2);" onchange="updateCheckProgress()">
-                    <div class="d-flex flex-column">
-                        <span class="text-body color-heading" style="font-weight: 500; margin-bottom: 4px;">{{ item.task }}</span>
-                        <div class="d-flex align-items-center gap-3 text-tiny text-secondary">
-                            <span><i class="bi bi-clock me-1"></i>{{ item.time }}</span>
-                            <span><i class="bi bi-person me-1"></i>{{ item.owner }}</span>
-                        </div>
-                    </div>
-                </label>
-                {% endfor %}
-            </div>
-        </div>
-        
     </div>
+</div>
 
-    <!-- 7-Day & 30-Day Timelines -->
-    <div class="grid grid-2 gap-5 mt-4">
-        
-        <!-- 7-Day Checklist -->
-        <div class="card p-4">
-            <h3 class="text-h4 color-heading mb-4">7-Day Plan</h3>
-            <div class="d-flex flex-column position-relative">
-                <div style="position: absolute; left: 15px; top: 10px; bottom: 20px; width: 2px; background: var(--border-color); z-index: 0;"></div>
-                
-                {% for chk in results.get('day7_checklist', []) %}
-                <div class="d-flex gap-4 mb-4 position-relative" style="z-index: 1;">
-                    <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--bg-card); border: 2px solid var(--color-primary); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--color-primary); flex-shrink: 0;">
-                        <i class="bi bi-check2"></i>
-                    </div>
-                    <div class="pt-1">
-                        <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">{{ chk.day }}</div>
-                        <div class="text-body color-heading" style="font-weight: 500;">{{ chk.task }}</div>
-                    </div>
-                </div>
-                {% endfor %}
-            </div>
+<!-- IMMEDIATE ACTION (TODAY) -->
+<div class="card p-4 border-0 shadow-sm mb-4" style="border-left: 4px solid #ef4444 !important; background: #fff;">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge badge-danger text-uppercase">Immediate Action</span>
+            <span class="text-tiny text-secondary" style="font-weight: 600;">Execute Today</span>
         </div>
-        
-        <!-- 30-Day Roadmap -->
-        <div class="card p-4">
-            <h3 class="text-h4 color-heading mb-4">30-Day Roadmap</h3>
-            <div class="d-flex flex-column position-relative">
-                <div style="position: absolute; left: 15px; top: 10px; bottom: 20px; width: 2px; background: var(--border-color); z-index: 0;"></div>
-                
-                {% for item in results.get('day30_roadmap', []) %}
-                <div class="d-flex gap-4 mb-4 position-relative" style="z-index: 1;">
-                    <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--color-primary); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: white; flex-shrink: 0;">
-                        {{ loop.index }}
-                    </div>
-                    <div class="pt-1">
-                        <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">{{ item.week }}</div>
-                        <div class="text-body color-heading" style="font-weight: 500;">{{ item.goal }}</div>
-                    </div>
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-        
+        <span class="badge badge-neutral"><i class="bi bi-lightning-charge-fill text-warning me-1"></i> Highest Impact/Effort Ratio</span>
     </div>
+    
+    <h3 class="text-h4 color-heading mt-2 mb-2" style="font-weight: 700; line-height: 1.4;">
+        {% if results.action_plan.immediate_items and results.action_plan.immediate_items | length > 0 %}
+            {{ results.action_plan.immediate_items[0].action }}
+        {% elif results.action_plan.immediate and results.action_plan.immediate | length > 0 %}
+            {{ results.action_plan.immediate[0] }}
+        {% else %}
+            Audit {{ results.top_area.lower() }} operations and isolate key blockage.
+        {% endif %}
+    </h3>
 
-    <!-- 90-Day Strategy -->
-    <div class="card p-0 mt-4 overflow-hidden border-0 shadow-sm">
-        <div class="p-4 text-center border-bottom" style="background: rgba(147,51,234,0.05);">
-            <div class="text-tiny text-uppercase mb-1" style="font-weight: 700; color: #9333EA; letter-spacing: 0.1em;">Long-Term View</div>
-            <h3 class="text-h3 color-heading m-0">90-Day Strategy</h3>
+    {% if results.action_plan.immediate_items and results.action_plan.immediate_items | length > 0 %}
+    <div class="grid grid-2 gap-3 mt-3 pt-3 border-top text-sm" style="background: rgba(248,250,252,0.8); padding: 12px; border-radius: 6px;">
+        <div>
+            <strong class="text-secondary d-block text-tiny text-uppercase mb-1">Diagnostic Reason:</strong>
+            <span class="color-heading">{{ results.action_plan.immediate_items[0].reason }}</span>
         </div>
-        <div class="grid grid-3 p-0" style="margin: 0; background: var(--bg-main);">
-            {% for phase in results.get('day90_strategy', []) %}
-            <div class="p-5 border-right d-flex flex-column align-items-center text-center" style="border-right: {% if not loop.last %}1px solid var(--border-color){% else %}none{% endif %};">
-                <div style="width: 64px; height: 64px; border-radius: 50%; background: rgba(147,51,234,0.1); color: #9333EA; display: flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 20px;">
-                    {% if loop.index == 1 %}<i class="bi bi-shield-check"></i>
-                    {% elif loop.index == 2 %}<i class="bi bi-gear-wide-connected"></i>
-                    {% else %}<i class="bi bi-rocket-takeoff"></i>{% endif %}
+        <div>
+            <strong class="text-secondary d-block text-tiny text-uppercase mb-1">Expected Outcome:</strong>
+            <span class="color-heading">{{ results.action_plan.immediate_items[0].expected_outcome }}</span>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- 3-TIER ACTION ROADMAP: MONDAY, WEEKLY, QUARTERLY -->
+<div class="grid grid-3 gap-4 mb-5">
+
+    <!-- 1. MONDAY ACTION PLAN -->
+    <div class="card p-4 border-0 shadow-sm d-flex flex-column h-100" style="border-top: 4px solid #10b981 !important; background: #fff;">
+        <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-calendar-check-fill text-success" style="font-size: 1.25rem;"></i>
+                <h3 class="text-h4 color-heading m-0" style="font-size: 1.1rem;">Monday Action Plan</h3>
+            </div>
+            <span class="badge badge-success text-uppercase">Start Monday</span>
+        </div>
+        <p class="text-caption text-secondary mb-3">Concrete tactical actions that can realistically be started on Monday morning.</p>
+
+        <div class="d-flex flex-column gap-3 flex-grow-1">
+            {% for item in results.action_plan.monday_plan %}
+            <div class="p-3 rounded border" style="background: rgba(248,250,252,0.9);">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="badge badge-neutral" style="font-size: 0.75rem;">
+                        <i class="bi bi-clock me-1"></i> {{ item.time or 'Morning' }}
+                    </span>
+                    <span class="text-tiny text-secondary" style="font-weight: 600;">
+                        <i class="bi bi-person me-1"></i> {{ item.owner or 'Founder' }}
+                    </span>
                 </div>
-                <h4 class="text-h4 color-heading mb-3">{{ phase.month }}</h4>
-                <p class="text-caption text-secondary m-0">{{ phase.milestone }}</p>
+                <div class="text-sm color-heading mb-2" style="font-weight: 600; line-height: 1.4;">
+                    {{ item.action or item.task }}
+                </div>
+                {% if item.reason %}
+                <div class="text-caption text-secondary mb-1">
+                    <strong>Why:</strong> {{ item.reason }}
+                </div>
+                {% endif %}
+                {% if item.expected_outcome %}
+                <div class="text-caption text-success">
+                    <i class="bi bi-arrow-return-right me-1"></i><strong>Outcome:</strong> {{ item.expected_outcome }}
+                </div>
+                {% endif %}
             </div>
             {% endfor %}
         </div>
     </div>
 
-    <!-- What NOT To Do -->
-    <div class="card p-4 mt-4" style="background: rgba(239,68,68,0.02); border: 1px solid rgba(239,68,68,0.2);">
-        <h3 class="text-h4 text-danger mb-3 d-flex align-items-center gap-2">
-            <i class="bi bi-slash-circle"></i> What NOT To Do
-        </h3>
-        <ul class="text-caption color-heading m-0" style="padding-left: 20px; line-height: 1.6;">
-            {% for item in results.get('what_not_todo', []) %}
-            <li class="mb-2">{{ item }}</li>
+    <!-- 2. WEEKLY ACTION PLAN -->
+    <div class="card p-4 border-0 shadow-sm d-flex flex-column h-100" style="border-top: 4px solid #3b82f6 !important; background: #fff;">
+        <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-calendar3 text-primary" style="font-size: 1.25rem;"></i>
+                <h3 class="text-h4 color-heading m-0" style="font-size: 1.1rem;">Weekly Milestones</h3>
+            </div>
+            <span class="badge badge-primary text-uppercase">Weekly Execution</span>
+        </div>
+        <p class="text-caption text-secondary mb-3">Priorities, milestones, and measurable operational activities for following weeks.</p>
+
+        <div class="d-flex flex-column gap-3 flex-grow-1">
+            {% for item in results.action_plan.weekly_plan %}
+            <div class="p-3 rounded border" style="background: rgba(248,250,252,0.9);">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="badge badge-neutral" style="font-size: 0.75rem;">
+                        <i class="bi bi-calendar-event me-1"></i> {{ item.week or 'Week ' ~ loop.index }}
+                    </span>
+                    <span class="badge badge-primary" style="font-size: 0.7rem;">{{ item.priority or 'High' }}</span>
+                </div>
+                <div class="text-sm color-heading mb-2" style="font-weight: 600; line-height: 1.4;">
+                    {{ item.action or item.task or item.goal }}
+                </div>
+                {% if item.reason %}
+                <div class="text-caption text-secondary mb-1">
+                    <strong>Why:</strong> {{ item.reason }}
+                </div>
+                {% endif %}
+                {% if item.expected_outcome %}
+                <div class="text-caption text-primary">
+                    <i class="bi bi-bullseye me-1"></i><strong>Target:</strong> {{ item.expected_outcome }}
+                </div>
+                {% endif %}
+            </div>
             {% endfor %}
-        </ul>
-    </div>
-
-
-    <!-- ════════════════════════════════════════════════════════════════ -->
-    <!--  TO-DO LIST MODULE                                              -->
-    <!-- ════════════════════════════════════════════════════════════════ -->
-    <div class="todo-module mt-2" id="todoModule">
-        
-        <!-- Module Header -->
-        <div class="d-flex align-items-center justify-content-between mb-4">
-            <div class="d-flex align-items-center gap-3">
-                <div style="width: 40px; height: 40px; border-radius: var(--radius-md); background: rgba(245,158,11,0.1); color: var(--color-warning); display: flex; align-items: center; justify-content: center; font-size: 20px;">
-                    <i class="bi bi-check2-all"></i>
-                </div>
-                <div>
-                    <h2 class="text-h3 color-heading mb-0">My To-Do List</h2>
-                    <p class="text-caption text-secondary mb-0">Track your personal action items alongside the AI plan</p>
-                </div>
-            </div>
-            <div class="d-flex align-items-center gap-3">
-                <!-- Progress indicator -->
-                <div class="todo-progress-wrap">
-                    <span class="text-tiny text-secondary" id="todoProgressText">0 / 0 done</span>
-                    <div style="width: 80px; height: 6px; background: var(--bg-main); border-radius: 3px; border: 1px solid var(--border-color); margin-top: 4px; overflow: hidden;">
-                        <div id="todoProgressBar" style="height: 100%; width: 0%; background: linear-gradient(90deg, var(--color-warning), var(--color-success)); border-radius: 3px; transition: width 0.4s ease;"></div>
-                    </div>
-                </div>
-                <!-- Filter buttons -->
-                <div class="d-flex gap-1">
-                    <button class="todo-filter-btn active" data-filter="all" onclick="filterTodos('all')">All</button>
-                    <button class="todo-filter-btn" data-filter="active" onclick="filterTodos('active')">Active</button>
-                    <button class="todo-filter-btn" data-filter="done" onclick="filterTodos('done')">Done</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Add Task Bar -->
-        <div class="todo-add-bar d-flex align-items-center gap-3 p-3 mb-3" style="background: var(--bg-card); border: 1.5px solid var(--border-color); border-radius: var(--radius-lg); transition: border-color 0.2s;">
-            <div style="width: 28px; height: 28px; border-radius: 50%; background: var(--bg-main); border: 1.5px dashed var(--border-color); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                <i class="bi bi-plus" style="color: var(--text-secondary); font-size: 16px;"></i>
-            </div>
-            <input type="text" id="todoInput" class="todo-input" placeholder="Add a task... (e.g. Call top 5 clients, Review P&L with accountant)" autocomplete="off">
-            <select id="todoPriority" class="todo-priority-select">
-                <option value="high">🔴 High</option>
-                <option value="medium" selected>🟡 Medium</option>
-                <option value="low">🟢 Low</option>
-            </select>
-            <select id="todoCategory" class="todo-priority-select">
-                <option value="Sales">Sales</option>
-                <option value="Finance">Finance</option>
-                <option value="Operations">Operations</option>
-                <option value="Team">Team</option>
-                <option value="Strategy">Strategy</option>
-                <option value="Other">Other</option>
-            </select>
-            <button class="btn btn-primary btn-sm" onclick="addTodo()" id="addTodoBtn" style="white-space: nowrap;">
-                <i class="bi bi-plus-lg me-1"></i>Add Task
-            </button>
-        </div>
-
-        <!-- AI Suggested Tasks -->
-        <div class="mb-3" id="aiSuggestionsWrap">
-            <div class="d-flex align-items-center gap-2 mb-2">
-                <i class="bi bi-cpu text-secondary" style="font-size: 12px;"></i>
-                <span class="text-tiny text-secondary" style="font-weight: 600;">AI Suggested — click to add:</span>
-            </div>
-            <div class="d-flex flex-wrap gap-2" id="aiSuggestions">
-                {% for action in results.get('immediate', [])[:3] %}
-                <button class="ai-suggest-chip" onclick="addSuggestedTask(this, '{{ action | replace("'", "\\'") }}', 'high')">
-                    <i class="bi bi-plus-circle me-1"></i>{{ action[:55] }}{% if action | length > 55 %}…{% endif %}
-                </button>
-                {% endfor %}
-                {% for item in results.get('monday_plan', [])[:2] %}
-                <button class="ai-suggest-chip" onclick="addSuggestedTask(this, '{{ item.task | replace("'", "\\'") }}', 'medium')">
-                    <i class="bi bi-plus-circle me-1"></i>{{ item.task[:55] }}{% if item.task | length > 55 %}…{% endif %}
-                </button>
-                {% endfor %}
-            </div>
-        </div>
-
-        <!-- Tabs: Today / This Week / Someday -->
-        <div class="todo-tabs mb-3">
-            <button class="todo-tab active" data-tab="today" onclick="switchTab('today')">
-                <i class="bi bi-sun me-1"></i>Today
-                <span class="todo-tab-count" id="tabCount-today">0</span>
-            </button>
-            <button class="todo-tab" data-tab="week" onclick="switchTab('week')">
-                <i class="bi bi-calendar-week me-1"></i>This Week
-                <span class="todo-tab-count" id="tabCount-week">0</span>
-            </button>
-            <button class="todo-tab" data-tab="someday" onclick="switchTab('someday')">
-                <i class="bi bi-bookmark me-1"></i>Someday
-                <span class="todo-tab-count" id="tabCount-someday">0</span>
-            </button>
-        </div>
-
-        <!-- Todo List Container -->
-        <div class="todo-list-container" id="todoListContainer">
-            <!-- Tasks rendered by JS -->
-            <div class="todo-empty-state" id="todoEmpty" style="display: none;">
-                <i class="bi bi-check2-circle" style="font-size: 40px; opacity: 0.2; margin-bottom: 12px;"></i>
-                <div class="text-body color-heading" style="font-weight: 600;">No tasks yet</div>
-                <div class="text-caption text-secondary">Add tasks above or click an AI suggestion to get started</div>
-            </div>
-            <div id="todoItems"></div>
-        </div>
-
-        <!-- Footer: Clear completed -->
-        <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
-            <span class="text-tiny text-secondary" id="todoFooterText">0 tasks remaining</span>
-            <button class="btn btn-ghost btn-sm" onclick="clearCompleted()" style="font-size: 12px; color: var(--text-secondary);">
-                <i class="bi bi-trash me-1"></i>Clear completed
-            </button>
         </div>
     </div>
-    <!-- ════════ END TO-DO LIST ════════ -->
 
-
-    <!-- Quick Actions -->
-    <section class="mt-4 pt-4 border-top">
-        <h3 class="text-h4 color-heading mb-4">Quick Actions</h3>
-        <div class="d-flex flex-wrap gap-3">
-            <a href="{{ url_for('priority') }}" class="btn btn-outline d-flex align-items-center gap-2">
-                <i class="bi bi-list-ol text-primary"></i> View PRICE Prioritization
-            </a>
-            <a href="{{ url_for('predict') }}" class="btn btn-outline d-flex align-items-center gap-2">
-                <i class="bi bi-magic" style="color: #9333EA;"></i> Prediction Engine
-            </a>
-            <a href="{{ url_for('diagnosis') }}" class="btn btn-outline d-flex align-items-center gap-2">
-                <i class="bi bi-search text-primary"></i> View Diagnosis
-            </a>
+    <!-- 3. QUARTERLY ACTION PLAN -->
+    <div class="card p-4 border-0 shadow-sm d-flex flex-column h-100" style="border-top: 4px solid #8b5cf6 !important; background: #fff;">
+        <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-flag-fill" style="color: #8b5cf6; font-size: 1.25rem;"></i>
+                <h3 class="text-h4 color-heading m-0" style="font-size: 1.1rem;">Quarterly Strategy</h3>
+            </div>
+            <span class="badge" style="background: rgba(139,92,246,0.15); color: #7c3aed; text-transform: uppercase;">Quarterly Objectives</span>
         </div>
-    </section>
+
+        <p class="text-caption text-secondary mb-3">Strategic initiatives, capability investments, and longer-term business objectives.</p>
+
+        <div class="d-flex flex-column gap-3 flex-grow-1">
+            {% for item in results.action_plan.quarterly_plan %}
+            <div class="p-3 rounded border" style="background: rgba(248,250,252,0.9);">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="badge badge-neutral" style="font-size: 0.75rem;">
+                        <i class="bi bi-trophy me-1"></i> {{ item.quarter or item.month or 'Quarter 1' }}
+                    </span>
+                    <span class="badge" style="background: rgba(139,92,246,0.1); color: #7c3aed; font-size: 0.7rem;">Strategic</span>
+                </div>
+                <div class="text-sm color-heading mb-2" style="font-weight: 600; line-height: 1.4;">
+                    {{ item.action or item.task or item.milestone }}
+                </div>
+                {% if item.reason %}
+                <div class="text-caption text-secondary mb-1">
+                    <strong>Why:</strong> {{ item.reason }}
+                </div>
+                {% endif %}
+                {% if item.expected_outcome %}
+                <div class="text-caption" style="color: #7c3aed;">
+                    <i class="bi bi-graph-up-arrow me-1"></i><strong>Impact:</strong> {{ item.expected_outcome }}
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
 
 </div>
 
-<style>
-/* ── Action Item Checkbox Styles ───────────────────────────── */
-.action-check-item {
-    transition: all 0.2s;
-}
-.action-check-item:has(input:checked) {
-    opacity: 0.5;
-    text-decoration: line-through;
-}
+<!-- WHAT NOT TO DO (GUARDRAILS) -->
+{% if results.what_not_todo %}
+<div class="card p-4 border-0 shadow-sm mb-5" style="border-left: 4px solid #f59e0b !important; background: #fff;">
+    <div class="d-flex align-items-center gap-2 mb-3">
+        <i class="bi bi-shield-x text-warning" style="font-size: 1.25rem;"></i>
+        <h4 class="text-h4 color-heading m-0" style="font-size: 1.1rem;">Strategic Guardrails — What NOT to Do</h4>
+    </div>
+    <p class="text-caption text-secondary mb-3">Critical distraction traps and premature decisions to avoid while resolving the primary bottleneck:</p>
+    <div class="grid grid-2 gap-3">
+        {% for item in results.what_not_todo %}
+        <div class="d-flex align-items-start gap-2 p-3 rounded" style="background: rgba(245,158,11,0.06); border: 1px solid rgba(245,158,11,0.2);">
+            <i class="bi bi-x-circle-fill text-warning mt-1" style="flex-shrink: 0;"></i>
+            <span class="text-sm color-heading" style="font-weight: 500; line-height: 1.4;">{{ item }}</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
 
-/* ── Todo Module ────────────────────────────────────────────── */
-.todo-module {
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-lg);
-    padding: 32px;
-}
+<!-- Bottom Action Bar -->
+<div class="d-flex justify-content-between align-items-center mb-5 pt-3 border-top">
+    <a href="{{ url_for('simulate') }}" class="btn btn-outline-secondary px-4 py-2" style="font-weight: 600;">
+        <i class="bi bi-arrow-left me-2"></i> Back to Simulation
+    </a>
+    <a href="{{ url_for('report') }}" class="btn btn-primary px-4 py-2" style="font-weight: 600;">
+        Generate Full Decision Report <i class="bi bi-arrow-right ms-2"></i>
+    </a>
+</div>
 
-/* Add Bar */
-.todo-add-bar:focus-within {
-    border-color: var(--color-warning) !important;
-    box-shadow: 0 0 0 2px rgba(245,158,11,0.1);
-}
-
-.todo-input {
-    flex: 1;
-    background: transparent;
-    border: none;
-    outline: none;
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-heading);
-    font-family: inherit;
-}
-.todo-input::placeholder {
-    color: var(--text-secondary);
-    font-weight: 400;
-}
-
-.todo-priority-select {
-    background: var(--bg-main);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    padding: 4px 8px;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--text-heading);
-    outline: none;
-    cursor: pointer;
-}
-
-/* Tabs */
-.todo-tabs {
-    display: flex;
-    gap: 4px;
-    background: var(--bg-main);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    padding: 4px;
-    width: fit-content;
-}
-
-.todo-tab {
-    background: transparent;
-    border: none;
-    border-radius: var(--radius-sm);
-    padding: 6px 14px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: all 0.2s;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-.todo-tab.active {
-    background: var(--bg-card);
-    color: var(--text-heading);
-    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
-}
-
-.todo-tab-count {
-    background: var(--border-color);
-    color: var(--text-secondary);
-    border-radius: 10px;
-    padding: 1px 6px;
-    font-size: 10px;
-    font-weight: 700;
-    min-width: 18px;
-    text-align: center;
-}
-.todo-tab.active .todo-tab-count {
-    background: var(--color-primary);
-    color: white;
-}
-
-/* Filter buttons */
-.todo-filter-btn {
-    background: transparent;
-    border: 1px solid var(--border-color);
-    border-radius: 20px;
-    padding: 3px 10px;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: all 0.2s;
-}
-.todo-filter-btn.active {
-    background: var(--color-warning);
-    border-color: var(--color-warning);
-    color: white;
-}
-
-/* Todo Item */
-.todo-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 12px 14px;
-    background: var(--bg-main);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    margin-bottom: 8px;
-    transition: all 0.25s;
-    animation: todoSlideIn 0.25s ease forwards;
-}
-
-@keyframes todoSlideIn {
-    from { opacity: 0; transform: translateY(-6px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-.todo-item:hover {
-    border-color: var(--color-primary);
-    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
-}
-.todo-item.done {
-    opacity: 0.55;
-}
-.todo-item.done .todo-item-text {
-    text-decoration: line-through;
-    color: var(--text-secondary);
-}
-
-.todo-checkbox-custom {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    border: 2px solid var(--border-color);
-    background: var(--bg-card);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: all 0.2s;
-    flex-shrink: 0;
-    margin-top: 1px;
-}
-.todo-checkbox-custom:hover {
-    border-color: var(--color-success);
-    background: rgba(34,197,94,0.05);
-}
-.todo-checkbox-custom.checked {
-    background: var(--color-success);
-    border-color: var(--color-success);
-}
-.todo-checkbox-custom.checked::after {
-    content: '✓';
-    color: white;
-    font-size: 12px;
-    font-weight: 700;
-}
-
-.todo-item-content {
-    flex: 1;
-    min-width: 0;
-}
-
-.todo-item-text {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-heading);
-    line-height: 1.4;
-    margin-bottom: 4px;
-    word-break: break-word;
-}
-
-.todo-item-meta {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.todo-priority-badge {
-    font-size: 10px;
-    font-weight: 700;
-    padding: 1px 7px;
-    border-radius: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-.priority-high { background: rgba(239,68,68,0.1); color: var(--color-danger); }
-.priority-medium { background: rgba(245,158,11,0.1); color: var(--color-warning); }
-.priority-low { background: rgba(34,197,94,0.1); color: var(--color-success); }
-
-.todo-category-badge {
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--text-secondary);
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    padding: 1px 7px;
-    border-radius: 10px;
-}
-
-.todo-time-badge {
-    font-size: 10px;
-    color: var(--text-secondary);
-}
-
-.todo-delete-btn {
-    background: transparent;
-    border: none;
-    color: var(--text-secondary);
-    cursor: pointer;
-    padding: 4px;
-    border-radius: var(--radius-sm);
-    opacity: 0;
-    transition: all 0.2s;
-    flex-shrink: 0;
-    font-size: 14px;
-}
-.todo-item:hover .todo-delete-btn {
-    opacity: 1;
-}
-.todo-delete-btn:hover {
-    color: var(--color-danger);
-    background: rgba(239,68,68,0.08);
-}
-
-/* AI Suggestion Chips */
-.ai-suggest-chip {
-    background: rgba(147,51,234,0.06);
-    border: 1px solid rgba(147,51,234,0.2);
-    border-radius: var(--radius-sm);
-    padding: 5px 10px;
-    font-size: 11px;
-    font-weight: 500;
-    color: #9333EA;
-    cursor: pointer;
-    transition: all 0.2s;
-    text-align: left;
-    max-width: 280px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.ai-suggest-chip:hover {
-    background: rgba(147,51,234,0.12);
-    border-color: #9333EA;
-}
-.ai-suggest-chip.used {
-    opacity: 0.4;
-    pointer-events: none;
-    text-decoration: line-through;
-}
-
-/* Empty State */
-.todo-empty-state {
-    text-align: center;
-    padding: 40px 20px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-}
-
-/* List Container */
-.todo-list-container {
-    min-height: 80px;
-}
-</style>
-
-<script>
-// ── Todo List State ──────────────────────────────────────────
-let todos = JSON.parse(localStorage.getItem('decisioPlanTodos')) || [];
-let currentTab = 'today';
-let currentFilter = 'all';
-
-function saveTodos() {
-    localStorage.setItem('decisioPlanTodos', JSON.stringify(todos));
-}
-
-function getTabFromInput() {
-    // Determine tab based on priority
-    const pri = document.getElementById('todoPriority').value;
-    return pri === 'high' ? 'today' : pri === 'medium' ? 'week' : 'someday';
-}
-
-function addTodo() {
-    const input = document.getElementById('todoInput');
-    const priority = document.getElementById('todoPriority').value;
-    const category = document.getElementById('todoCategory').value;
-    const text = input.value.trim();
-    
-    if (!text) {
-        input.focus();
-        input.style.borderBottom = '2px solid var(--color-danger)';
-        setTimeout(() => input.style.borderBottom = '', 1500);
-        return;
-    }
-
-    const tab = getTabFromInput();
-    todos.push({
-        id: Date.now(),
-        text,
-        priority,
-        category,
-        tab,
-        done: false,
-        created: new Date().toISOString()
-    });
-
-    saveTodos();
-    input.value = '';
-    currentTab = tab;
-    
-    // Switch to the appropriate tab
-    document.querySelectorAll('.todo-tab').forEach(t => t.classList.remove('active'));
-    document.querySelector(`.todo-tab[data-tab="${tab}"]`)?.classList.add('active');
-
-    renderTodos();
-    updateProgress();
-}
-
-function addSuggestedTask(btn, text, priority) {
-    todos.push({
-        id: Date.now(),
-        text,
-        priority,
-        category: 'Strategy',
-        tab: priority === 'high' ? 'today' : 'week',
-        done: false,
-        created: new Date().toISOString()
-    });
-    btn.classList.add('used');
-    saveTodos();
-    renderTodos();
-    updateProgress();
-}
-
-function toggleTodo(id) {
-    todos = todos.map(t => t.id === id ? {...t, done: !t.done} : t);
-    saveTodos();
-    renderTodos();
-    updateProgress();
-}
-
-function deleteTodo(id) {
-    todos = todos.filter(t => t.id !== id);
-    saveTodos();
-    renderTodos();
-    updateProgress();
-}
-
-function clearCompleted() {
-    todos = todos.filter(t => !t.done);
-    saveTodos();
-    renderTodos();
-    updateProgress();
-}
-
-function switchTab(tab) {
-    currentTab = tab;
-    document.querySelectorAll('.todo-tab').forEach(t => {
-        t.classList.toggle('active', t.dataset.tab === tab);
-    });
-    renderTodos();
-}
-
-function filterTodos(filter) {
-    currentFilter = filter;
-    document.querySelectorAll('.todo-filter-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.filter === filter);
-    });
-    renderTodos();
-}
-
-function getFilteredTodos() {
-    return todos
-        .filter(t => t.tab === currentTab)
-        .filter(t => currentFilter === 'all' ? true : currentFilter === 'done' ? t.done : !t.done);
-}
-
-const PRIORITY_COLORS = {
-    high: { cls: 'priority-high', label: '🔴 High' },
-    medium: { cls: 'priority-medium', label: '🟡 Medium' },
-    low: { cls: 'priority-low', label: '🟢 Low' }
-};
-
-function timeAgo(iso) {
-    const diff = Date.now() - new Date(iso);
-    const mins = Math.floor(diff / 60000);
-    if (mins < 1) return 'Just now';
-    if (mins < 60) return `${mins}m ago`;
-    const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return `${hrs}h ago`;
-    return `${Math.floor(hrs / 24)}d ago`;
-}
-
-function renderTodos() {
-    const container = document.getElementById('todoItems');
-    const emptyEl = document.getElementById('todoEmpty');
-    const filtered = getFilteredTodos();
-
-    // Update tab counts
-    ['today', 'week', 'someday'].forEach(tab => {
-        const count = todos.filter(t => t.tab === tab && !t.done).length;
-        const el = document.getElementById(`tabCount-${tab}`);
-        if (el) el.textContent = count;
-    });
-
-    if (filtered.length === 0) {
-        container.innerHTML = '';
-        emptyEl.style.display = 'flex';
-        return;
-    }
-    emptyEl.style.display = 'none';
-
-    // Sort: undone first, then by priority
-    const priorityOrder = { high: 0, medium: 1, low: 2 };
-    const sorted = [...filtered].sort((a, b) => {
-        if (a.done !== b.done) return a.done ? 1 : -1;
-        return (priorityOrder[a.priority] || 1) - (priorityOrder[b.priority] || 1);
-    });
-
-    container.innerHTML = sorted.map(t => {
-        const p = PRIORITY_COLORS[t.priority] || PRIORITY_COLORS.medium;
-        return `
-        <div class="todo-item ${t.done ? 'done' : ''}" id="todo-${t.id}">
-            <div class="todo-checkbox-custom ${t.done ? 'checked' : ''}" onclick="toggleTodo(${t.id})"></div>
-            <div class="todo-item-content">
-                <div class="todo-item-text">${escapeHtml(t.text)}</div>
-                <div class="todo-item-meta">
-                    <span class="todo-priority-badge ${p.cls}">${p.label}</span>
-                    <span class="todo-category-badge">${escapeHtml(t.category)}</span>
-                    <span class="todo-time-badge"><i class="bi bi-clock me-1" style="font-size: 10px;"></i>${timeAgo(t.created)}</span>
-                </div>
-            </div>
-            <button class="todo-delete-btn" onclick="deleteTodo(${t.id})" title="Delete task">
-                <i class="bi bi-trash"></i>
-            </button>
-        </div>`;
-    }).join('');
-}
-
-function escapeHtml(str) {
-    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
-
-function updateProgress() {
-    const total = todos.length;
-    const done = todos.filter(t => t.done).length;
-    const pct = total === 0 ? 0 : Math.round((done / total) * 100);
-    
-    const bar = document.getElementById('todoProgressBar');
-    const text = document.getElementById('todoProgressText');
-    const footer = document.getElementById('todoFooterText');
-    
-    if (bar) bar.style.width = pct + '%';
-    if (text) text.textContent = `${done} / ${total} done`;
-    if (footer) {
-        const rem = todos.filter(t => !t.done).length;
-        footer.textContent = rem === 0 && total > 0 ? '🎉 All tasks complete!' : `${rem} task${rem !== 1 ? 's' : ''} remaining`;
-    }
-}
-
-function updateCheckProgress() {
-    // For the plan action items (non-todo checkboxes)
-    const all = document.querySelectorAll('.plan-checkbox');
-    const done = document.querySelectorAll('.plan-checkbox:checked').length;
-    // Could add a summary bar here if wanted
-}
-
-// Enter key to add todo
-document.addEventListener('DOMContentLoaded', function() {
-    const input = document.getElementById('todoInput');
-    if (input) {
-        input.addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') addTodo();
-        });
-    }
-    renderTodos();
-    updateProgress();
-});
-</script>
+{% endif %}
 {% endblock %}

@@ -1,140 +1,241 @@
 {% extends 'base.html' %}
-{% block title %}Export Reports{% endblock %}
+{% block title %}Executive Decision Report - Decisio{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-column gap-5">
+{% include 'components/company_header.html' %}
+{% include 'components/decision_journey.html' %}
 
-    <!-- Page Header -->
-    <div class="d-flex align-items-center justify-content-between mb-4 pb-4 border-bottom">
-        <div>
-            <div class="d-flex align-items-center gap-3 mb-2">
-                <div style="width: 40px; height: 40px; border-radius: var(--radius-md); background: rgba(59,130,246,0.1); color: var(--color-primary); display: flex; align-items: center; justify-content: center; font-size: 20px;">
-                    <i class="bi bi-file-earmark-bar-graph"></i>
-                </div>
-                <h1 class="text-h2 m-0">Generated Reports</h1>
-            </div>
-            <p class="text-caption text-secondary">Exportable summaries of your business intelligence and strategic action plans.</p>
-        </div>
-        <div>
-            <button class="btn btn-outline" onclick="window.print()">
-                <i class="bi bi-printer"></i> Print / PDF
-            </button>
-            <button class="btn btn-primary ms-2" onclick="alert('Markdown export not yet implemented.')">
-                <i class="bi bi-download"></i> Export Markdown
-            </button>
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="text-h2 mb-1">Executive Decision Dossier</h1>
+        <p class="text-secondary">Comprehensive, end-to-end intelligence report synthesized from your business data.</p>
+    </div>
+    {% if results %}
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('export_markdown') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-markdown me-1"></i> Export Markdown
+        </a>
+        <button class="btn btn-primary" onclick="window.print()">
+            <i class="bi bi-printer me-2"></i> Print / PDF Dossier
+        </button>
+    </div>
+    {% endif %}
+</div>
+
+{% if not results %}
+<div class="card text-center p-5 border-0 shadow-sm mb-5" style="background: rgba(37,99,235,0.02);">
+    <div style="font-size: 3rem; color: var(--color-primary); opacity: 0.5; margin-bottom: 20px;"><i class="bi bi-file-earmark-text"></i></div>
+    <h4 class="text-h4 color-heading mb-3">Report Pending</h4>
+    <p class="text-body text-secondary" style="max-width: 500px; margin: 0 auto;">Complete your Business Diagnosis to generate the final decision report.</p>
+    <a href="{{ url_for('investigate') }}" class="btn btn-primary mt-3">Start Investigation</a>
+</div>
+{% else %}
+
+<div id="printable-report" class="bg-white p-5 rounded shadow-sm border mb-5">
+    
+    <!-- Report Header -->
+    <div class="border-bottom pb-4 mb-5 text-center">
+        <span class="badge badge-primary text-uppercase mb-2" style="letter-spacing: 0.08em;">Confidential Intelligence Dossier</span>
+        <h1 class="text-h1 color-heading mb-1" style="font-size: 2.2rem;">{{ form_data.company_name }}</h1>
+        <div class="d-flex justify-content-center gap-3 text-secondary text-sm">
+            <span><strong>Industry:</strong> {{ form_data.industry }}</span>
+            <span>•</span>
+            <span><strong>Revenue:</strong> {{ form_data.revenue_range }}</span>
+            <span>•</span>
+            <span><strong>Date:</strong> {{ now }}</span>
         </div>
     </div>
 
-    <!-- Reports Grid -->
-    <div class="grid grid-2 gap-4">
-        
-        <!-- Executive Summary -->
-        <div class="card p-4 report-card">
-            <div class="d-flex justify-content-between align-items-start mb-4">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-file-earmark-text text-primary" style="font-size: 24px;"></i>
-                    <h3 class="text-h4 color-heading m-0">Executive Summary</h3>
-                </div>
-                <span class="badge badge-success">Ready</span>
-            </div>
-            <p class="text-caption color-heading mb-4">A high-level overview of your company's current health, primary bottleneck, and overall AI confidence score.</p>
-            <a href="{{ url_for('diagnosis') }}" class="btn btn-outline btn-sm w-100">View Report</a>
+    <!-- 1. Executive Summary -->
+    <div class="mb-5">
+        <h4 class="text-tiny text-uppercase text-secondary border-bottom pb-2 mb-3" style="font-weight: 700; letter-spacing: 0.08em;">1. Executive Summary</h4>
+        <div class="p-4 rounded bg-light border" style="border-left: 4px solid var(--color-primary) !important;">
+            <p class="text-body color-heading m-0" style="font-size: 1.05rem; line-height: 1.6; font-weight: 500;">
+                {{ results.executive_summary or ('Based on rigorous behavioral signal analysis and RCTMD evaluation, the primary strategic bottleneck for ' ~ form_data.company_name ~ ' is ' ~ results.top_area ~ '. Prioritizing targeted retention and pricing power defense is required to restore gross margin stability.') }}
+            </p>
         </div>
-        
-        <!-- Monday Action Plan -->
-        <div class="card p-4 report-card">
-            <div class="d-flex justify-content-between align-items-start mb-4">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-calendar2-check text-success" style="font-size: 24px;"></i>
-                    <h3 class="text-h4 color-heading m-0">Monday Action Plan</h3>
-                </div>
-                <span class="badge badge-success">Ready</span>
-            </div>
-            <p class="text-caption color-heading mb-4">Your prioritized roadmap including immediate triage, 7-day checklist, and 90-day strategy milestones.</p>
-            <a href="{{ url_for('monday') }}" class="btn btn-outline btn-sm w-100">View Report</a>
-        </div>
-        
-        <!-- Competitor Report -->
-        <div class="card p-4 report-card">
-            <div class="d-flex justify-content-between align-items-start mb-4">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-crosshair text-danger" style="font-size: 24px;"></i>
-                    <h3 class="text-h4 color-heading m-0">Competitor Analysis</h3>
-                </div>
-                {% if comp_result %}
-                    <span class="badge badge-success">Ready</span>
-                {% else %}
-                    <span class="badge badge-neutral">Missing Data</span>
-                {% endif %}
-            </div>
-            <p class="text-caption color-heading mb-4">A structured SWOT analysis and recommended counter-strategies based on your competitors.</p>
-            <a href="{{ url_for('competitor') }}" class="btn btn-{% if comp_result %}outline{% else %}primary{% endif %} btn-sm w-100">
-                {% if comp_result %}View Report{% else %}Run Analysis{% endif %}
-            </a>
-        </div>
-        
-        <!-- BI Report -->
-        <div class="card p-4 report-card">
-            <div class="d-flex justify-content-between align-items-start mb-4">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-graph-up-arrow text-primary" style="font-size: 24px;"></i>
-                    <h3 class="text-h4 color-heading m-0">Business Intelligence</h3>
-                </div>
-                {% if bi_result %}
-                    <span class="badge badge-success">Ready</span>
-                {% else %}
-                    <span class="badge badge-neutral">Missing Data</span>
-                {% endif %}
-            </div>
-            <p class="text-caption color-heading mb-4">Case studies of similar companies facing your bottleneck and the lessons learned from their outcomes.</p>
-            <a href="{{ url_for('bi') }}" class="btn btn-{% if bi_result %}outline{% else %}primary{% endif %} btn-sm w-100">
-                {% if bi_result %}View Report{% else %}Search Knowledge Base{% endif %}
-            </a>
-        </div>
-        
-        <!-- Prediction Report -->
-        <div class="card p-4 report-card">
-            <div class="d-flex justify-content-between align-items-start mb-4">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-magic" style="font-size: 24px; color: #9333EA;"></i>
-                    <h3 class="text-h4 color-heading m-0">Forecasting & Predictions</h3>
-                </div>
-                <span class="badge badge-success">Ready</span>
-            </div>
-            <p class="text-caption color-heading mb-4">Dynamic projections of your business trajectory based on 12 different forecast modules.</p>
-            <a href="{{ url_for('predict') }}" class="btn btn-outline btn-sm w-100">Generate Forecast</a>
-        </div>
-
     </div>
 
-    <!-- Quick Actions -->
-    <section class="mt-4 pt-4 border-top">
-        <h3 class="text-h4 color-heading mb-4">Quick Actions</h3>
-        <div class="d-flex flex-wrap gap-3">
-            <a href="{{ url_for('history') }}" class="btn btn-outline d-flex align-items-center gap-2">
-                <i class="bi bi-clock-history text-warning"></i> Diagnosis History
-            </a>
-            <a href="{{ url_for('compare_diagnoses') }}" class="btn btn-outline d-flex align-items-center gap-2">
-                <i class="bi bi-arrow-left-right text-primary"></i> Compare Versions
-            </a>
+    <!-- 2. Grounded Business Evidence -->
+    <div class="mb-5">
+        <h4 class="text-tiny text-uppercase text-secondary border-bottom pb-2 mb-3" style="font-weight: 700; letter-spacing: 0.08em;">2. Grounded Business Evidence & Signals</h4>
+        <div class="grid grid-2 gap-3">
+            {% if investigation and investigation.behavioral_signals and investigation.behavioral_signals.signals %}
+                {% for signal in investigation.behavioral_signals.signals[:4] %}
+                <div class="p-3 bg-light border rounded">
+                    <span class="d-block text-tiny text-uppercase text-secondary mb-1" style="font-weight: 600;">{{ signal.metric }}</span>
+                    <span class="text-body" style="font-weight: 700; color: {% if signal.trend == 'increasing' %}#10b981{% elif signal.trend == 'decreasing' %}#ef4444{% else %}#f59e0b{% endif %};">
+                        {{ signal.value }} ({{ signal.trend }})
+                    </span>
+                    <span class="text-caption text-secondary d-block mt-1">Observed across recent periods</span>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="p-3 bg-light border rounded col-span-2 text-secondary text-sm">
+                    Grounded in direct founder intake questionnaire profile and industry benchmarks.
+                </div>
+            {% endif %}
         </div>
-    </section>
+    </div>
+
+    <!-- 3. RCTMD Diagnosis & PRICE Prioritization -->
+    <div class="mb-5">
+        <h4 class="text-tiny text-uppercase text-secondary border-bottom pb-2 mb-3" style="font-weight: 700; letter-spacing: 0.08em;">3. RCTMD Diagnostic Scores & PRICE Ranking</h4>
+        <table class="table" style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr class="bg-light">
+                    <th class="p-3 text-left border-bottom text-tiny text-uppercase text-secondary">Dimension</th>
+                    <th class="p-3 text-left border-bottom text-tiny text-uppercase text-secondary">Diagnostic Finding</th>
+                    <th class="p-3 text-center border-bottom text-tiny text-uppercase text-secondary">P R I C E</th>
+                    <th class="p-3 text-center border-bottom text-tiny text-uppercase text-secondary">Priority Score</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for area, data in results.scores.items() %}
+                <tr>
+                    <td class="p-3 border-bottom" style="font-weight: 600;">
+                        {{ area }} 
+                        {% if area == results.top_area %}
+                        <span class="badge badge-danger ms-1">Primary #1</span>
+                        {% endif %}
+                    </td>
+                    <td class="p-3 border-bottom text-sm text-secondary">{{ data.diagnosis }}</td>
+                    <td class="p-3 border-bottom text-center text-tiny text-secondary">
+                        {{ data.P }}/{{ data.R }}/{{ data.I }}/{{ data.C }}/{{ data.E }}
+                    </td>
+                    <td class="p-3 border-bottom text-center">
+                        <span class="badge {% if data.priority_score >= 15 %}badge-danger{% elif data.priority_score >= 10 %}badge-warning{% else %}badge-neutral{% endif %}">
+                            {{ data.priority_score }}/20
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 4. Risk Profile -->
+    {% if investigation and investigation.risk and investigation.risk.risks and investigation.risk.risks | length > 0 %}
+    <div class="mb-5">
+        <h4 class="text-tiny text-uppercase text-secondary border-bottom pb-2 mb-3" style="font-weight: 700; letter-spacing: 0.08em;">4. Risk Exposure & Threat Vectors</h4>
+        <div class="grid grid-2 gap-3">
+            {% for r in investigation.risk.risks[:4] %}
+            <div class="p-3 rounded border bg-light">
+                <div class="d-flex align-items-center justify-content-between mb-1">
+                    <strong class="color-heading text-sm">{{ r.category }}</strong>
+                    <span class="badge badge-danger">Severity {{ r.severity }}/10</span>
+                </div>
+                <p class="text-caption text-secondary mb-2" style="line-height: 1.5;">{{ r.impact }}</p>
+                <div class="text-tiny text-primary"><strong>Mitigation:</strong> {{ r.mitigation }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 5. Strategic Decision Recommendation -->
+    <div class="mb-5">
+        <h4 class="text-tiny text-uppercase text-secondary border-bottom pb-2 mb-3" style="font-weight: 700; letter-spacing: 0.08em;">5. Synthesized Strategic Decision Recommendation</h4>
+        {% set rec = (context.decisions if context and context.decisions else (investigation.recommendation if investigation and investigation.recommendation else {})) %}
+        <div class="p-4 rounded border" style="background: rgba(37,99,235,0.03); border-color: rgba(37,99,235,0.2) !important;">
+            <h3 class="text-h3 color-heading mb-2" style="font-size: 1.3rem;">{{ rec.title | default('Protect Core Retention & Defend Pricing Power') }}</h3>
+            <p class="text-body color-heading mb-3" style="line-height: 1.6;">{{ rec.why | default(results.scores.get(results.top_area, {}).get('diagnosis')) }}</p>
+            
+            <div class="grid grid-2 gap-3 pt-2">
+                <div class="p-3 rounded bg-white border">
+                    <div class="text-tiny text-danger text-uppercase mb-1" style="font-weight: 700;">If We Do Nothing</div>
+                    <div class="text-sm text-secondary">{{ rec.do_nothing | default('Margin compression continues compounding at negative trajectory.') }}</div>
+                </div>
+                <div class="p-3 rounded bg-white border">
+                    <div class="text-tiny text-success text-uppercase mb-1" style="font-weight: 700;">If We Act On Decision</div>
+                    <div class="text-sm text-secondary">{{ rec.do_act | default('Recovers gross margin buffer and stabilizes customer retention.') }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. Action Execution Plan (Monday, Weekly, Quarterly) -->
+    <div class="mb-2">
+        <h4 class="text-tiny text-uppercase text-secondary border-bottom pb-2 mb-3" style="font-weight: 700; letter-spacing: 0.08em;">6. Strategic Action Plan (Monday / Weekly / Quarterly)</h4>
+        
+        <div class="mb-4">
+            <div class="text-tiny text-uppercase text-primary mb-1" style="font-weight: 700;">Immediate Action (Today)</div>
+            <p class="text-body color-heading m-0 p-3 bg-light border rounded" style="font-weight: 500;">
+                {% if results.action_plan and results.action_plan.immediate_items and results.action_plan.immediate_items | length > 0 %}
+                    <strong>{{ results.action_plan.immediate_items[0].action }}</strong> — {{ results.action_plan.immediate_items[0].reason }}
+                {% else %}
+                    Audit {{ results.top_area.lower() }} workflow and implement retention checkpoint with key team leads.
+                {% endif %}
+            </p>
+        </div>
+        
+        <div class="grid grid-3 gap-4 mb-4">
+            <div class="p-3 rounded bg-light border">
+                <div class="text-tiny text-uppercase text-success mb-2" style="font-weight: 700;"><i class="bi bi-calendar-check me-1"></i> Monday Actions</div>
+                <ul class="ps-3 m-0 text-sm text-secondary" style="line-height: 1.6;">
+                    {% if results.action_plan and results.action_plan.monday_plan %}
+                        {% for item in results.action_plan.monday_plan %}
+                        <li class="mb-2">
+                            <strong>{{ item.time or 'Morning' }}:</strong> {{ item.action or item.task }}
+                        </li>
+                        {% endfor %}
+                    {% endif %}
+                </ul>
+            </div>
+            
+            <div class="p-3 rounded bg-light border">
+                <div class="text-tiny text-uppercase text-primary mb-2" style="font-weight: 700;"><i class="bi bi-calendar3 me-1"></i> Weekly Priorities</div>
+                <ul class="ps-3 m-0 text-sm text-secondary" style="line-height: 1.6;">
+                    {% if results.action_plan and results.action_plan.weekly_plan %}
+                        {% for item in results.action_plan.weekly_plan %}
+                        <li class="mb-2">
+                            <strong>{{ item.week or 'Week ' ~ loop.index }}:</strong> {{ item.action or item.task or item.goal }}
+                        </li>
+                        {% endfor %}
+                    {% endif %}
+                </ul>
+            </div>
+            
+            <div class="p-3 rounded bg-light border">
+                <div class="text-tiny text-uppercase mb-2" style="font-weight: 700; color: #7c3aed;"><i class="bi bi-flag me-1"></i> Quarterly Objectives</div>
+                <ul class="ps-3 m-0 text-sm text-secondary" style="line-height: 1.6;">
+                    {% if results.action_plan and results.action_plan.quarterly_plan %}
+                        {% for item in results.action_plan.quarterly_plan %}
+                        <li class="mb-2">
+                            <strong>{{ item.quarter or item.month or 'Q1' }}:</strong> {{ item.action or item.task or item.milestone }}
+                        </li>
+                        {% endfor %}
+                    {% endif %}
+                </ul>
+            </div>
+        </div>
+
+        {% if results.what_not_todo %}
+        <div class="p-3 rounded" style="background: rgba(245,158,11,0.06); border: 1px solid rgba(245,158,11,0.25);">
+            <div class="text-tiny text-uppercase text-warning mb-1" style="font-weight: 700;"><i class="bi bi-shield-x me-1"></i> Guardrails — What NOT to Do</div>
+            <ul class="m-0 ps-3 text-sm color-heading" style="line-height: 1.5;">
+                {% if results.what_not_todo is string %}
+                <li>{{ results.what_not_todo }}</li>
+                {% else %}
+                {% for item in results.what_not_todo %}
+                <li class="mb-1">{{ item }}</li>
+                {% endfor %}
+                {% endif %}
+            </ul>
+        </div>
+        {% endif %}
+    </div>
 
 </div>
 
 <style>
-.report-card {
-    transition: transform 0.2s, box-shadow 0.2s;
-}
-.report-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
-}
 @media print {
-    body { background: white; }
-    .sidebar, .btn, nav { display: none !important; }
-    .main-content { margin: 0; padding: 0; }
-    .card { border: 1px solid #ddd; box-shadow: none; break-inside: avoid; }
+    body * { visibility: hidden; }
+    #printable-report, #printable-report * { visibility: visible; }
+    #printable-report { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none; border: none; padding: 0; }
+    .btn, .left-sidebar, .company-header, .decision-journey-container { display: none !important; }
 }
 </style>
+
+{% endif %}
 {% endblock %}

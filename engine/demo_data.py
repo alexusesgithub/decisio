@@ -56,42 +56,24 @@ DEMO_FOLLOWUP_DATA = {
     "founder_decision":       "I have been waiting 3 months to make the pricing decision. Every week I find a new reason to delay.",
 }
 
+def _summarise(series, trend):
+    """Summary stats for one series, in the same shape the file parser produces."""
+    return {
+        "avg": round(sum(series) / len(series), 2),
+        "total": sum(series),
+        "min": min(series),
+        "max": max(series),
+        "trend": trend,
+        "count": len(series),
+    }
+
+
 # ── Demo Simulated File Data ────────────────────────────────────────────────────
 DEMO_PARSED_FILE = {
     "success": True,
     "filename": "verma_auto_financials_2024.xlsx",
     "sheet_count": 1,
-    "summary": {
-        "sales": {
-            "Revenue (₹)": {
-                "avg":   6_850_000,
-                "total": 82_200_000,
-                "min":   4_200_000,
-                "max":   9_100_000,
-                "trend": "decreasing",
-                "count": 12,
-            }
-        },
-        "expenses": {
-            "Total Expenses (₹)": {
-                "avg":   6_100_000,
-                "total": 73_200_000,
-                "min":   5_600_000,
-                "max":   7_100_000,
-                "trend": "stable",
-                "count": 12,
-            }
-        },
-        "customers": {
-            "Active Customer Count": {
-                "avg":   14,
-                "trend": "decreasing",
-                "min":   11,
-                "max":   18,
-                "count": 12,
-            }
-        },
-    },
+    # "summary" is derived from "metrics" below (see _summarise) so the two can never disagree.
     "metrics": {
         "months": ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
                    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
@@ -111,7 +93,7 @@ DEMO_PARSED_FILE = {
         },
         {
             "type": "margin_compression",
-            "description": "Gross margin compressed from ~32% to ~-2.4% in Dec — approaching cash-flow-negative territory.",
+            "description": "Operating margin compressed from ~32% in Jan to ~-38% in Dec — the business is now cash-flow negative.",
             "severity": "critical",
         },
         {
@@ -127,6 +109,13 @@ DEMO_PARSED_FILE = {
     ],
 }
 
+
+_m = DEMO_PARSED_FILE["metrics"]
+DEMO_PARSED_FILE["summary"] = {
+    "sales":     {"Revenue (₹)":           _summarise(_m["revenue"], "decreasing")},
+    "expenses":  {"Total Expenses (₹)":    _summarise(_m["expenses"], "stable")},
+    "customers": {"Active Customer Count": _summarise(_m["customers"], "decreasing")},
+}
 
 def load_demo_session(session: dict) -> None:
     """

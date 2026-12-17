@@ -19,7 +19,6 @@
 </head>
 <body>
 
-{% set current_company = session.get('company', {}) %}
 {% set current_user    = session.get('user_name', '') %}
 {% set path = request.path %}
 
@@ -31,45 +30,67 @@
       <i class="bi bi-hurricane color-primary"></i>
       <span>Decisio</span>
     </div>
-    
     <nav class="sidebar-nav">
-      <div class="text-tiny text-uppercase text-secondary mb-2 mt-2 px-3" style="font-weight: 700; letter-spacing: 0.05em;">Main</div>
-      <a href="{{ url_for('dashboard') }}" class="nav-item {{ 'active' if path == '/dashboard' or path == '/' }}">
-        <i class="bi bi-house"></i> Dashboard
+      {% if current_company %}
+      <div class="mb-4 px-3">
+        <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700; letter-spacing: 0.05em;">Current Company</div>
+        <div class="d-flex flex-column mb-2">
+          <span class="text-white" style="font-weight: 600;">{{ current_company.company_name }}</span>
+          <span class="text-secondary text-tiny">{{ current_company.industry }}</span>
+        </div>
+        <a href="{{ url_for('workspace') }}" class="btn btn-sm btn-outline-secondary py-1 px-2 text-tiny w-100 text-center" style="border-radius: 4px;">Switch Company</a>
+      </div>
+      {% endif %}
+      
+      <div class="text-tiny text-uppercase text-secondary mb-2 px-3" style="font-weight: 700; letter-spacing: 0.05em;">Core Journey</div>
+      <a href="{{ url_for('workspace') }}" class="nav-item {{ 'active' if path == '/workspace' }}">
+        <i class="bi bi-grid-1x2"></i> Workspace
       </a>
-      <a href="{{ url_for('workspace') }}" class="nav-item {{ 'active' if path.startswith('/workspace') }}">
-        <i class="bi bi-building"></i> Company
+      <a href="{{ url_for('dashboard') }}" class="nav-item {{ 'active' if path == '/dashboard' or path == '/' }}">
+        <i class="bi bi-building"></i> Company Overview
+      </a>
+      <a href="{{ url_for('intake') }}" class="nav-item {{ 'active' if path.startswith('/intake') }}">
+        <i class="bi bi-clipboard-data"></i> Business Profile
+      </a>
+      <a href="{{ url_for('investigate') }}" class="nav-item {{ 'active' if path.startswith('/investigate') or path.startswith('/followup') }}">
+        <i class="bi bi-search"></i> Investigate
+      </a>
+      <a href="{{ url_for('diagnosis') }}" class="nav-item {{ 'active' if path.startswith('/diagnosis') }}">
+        <i class="bi bi-activity"></i> RCTMD Diagnosis
       </a>
       
-      <div class="text-tiny text-uppercase text-secondary mb-2 mt-4 px-3" style="font-weight: 700; letter-spacing: 0.05em;">Intelligence</div>
-      <a href="{{ url_for('intake') }}" class="nav-item {{ 'active' if path.startswith('/intake') or path.startswith('/diagnosis') or path.startswith('/followup') }}">
-        <i class="bi bi-activity"></i> Diagnoses
+      <div class="text-tiny text-uppercase text-secondary mb-2 mt-4 px-3" style="font-weight: 700; letter-spacing: 0.05em;">Decision Hub</div>
+      <a href="{{ url_for('decision') }}" class="nav-item {{ 'active' if path.startswith('/decision') }}">
+        <i class="bi bi-compass"></i> Recommended Decision
+      </a>
+      <a href="{{ url_for('priority') }}" class="nav-item {{ 'active' if path.startswith('/priority') }}">
+        <i class="bi bi-sort-numeric-down"></i> PRICE Priority
+      </a>
+      <a href="{{ url_for('risk') }}" class="nav-item {{ 'active' if path.startswith('/risk') }}">
+        <i class="bi bi-shield-exclamation"></i> Risk Analysis
+      </a>
+      <a href="{{ url_for('simulate') }}" class="nav-item {{ 'active' if path.startswith('/simulate') }}">
+        <i class="bi bi-sliders"></i> What-If Simulation
+      </a>
+      <a href="{{ url_for('monday') }}" class="nav-item {{ 'active' if path.startswith('/monday') }}">
+        <i class="bi bi-list-check"></i> Action Plan
+      </a>
+      
+      <div class="text-tiny text-uppercase text-secondary mb-2 mt-4 px-3" style="font-weight: 700; letter-spacing: 0.05em;">Intelligence & History</div>
+      <a href="{{ url_for('bi') }}" class="nav-item {{ 'active' if path.startswith('/bi') }}">
+        <i class="bi bi-graph-up-arrow"></i> Market & BI
       </a>
       <a href="{{ url_for('competitor') }}" class="nav-item {{ 'active' if path.startswith('/competitor') }}">
         <i class="bi bi-crosshair"></i> Competitor Intel
       </a>
-      <a href="{{ url_for('bi') }}" class="nav-item {{ 'active' if path.startswith('/bi') }}">
-        <i class="bi bi-graph-up-arrow"></i> Business Intel
-      </a>
       <a href="{{ url_for('predict') }}" class="nav-item {{ 'active' if path.startswith('/predict') }}">
-        <i class="bi bi-magic"></i> Predictions
-      </a>
-      <a href="{{ url_for('monday') }}" class="nav-item {{ 'active' if path.startswith('/monday') }}">
-        <i class="bi bi-list-check"></i> Action Plans
-      </a>
-      
-      <div class="text-tiny text-uppercase text-secondary mb-2 mt-4 px-3" style="font-weight: 700; letter-spacing: 0.05em;">Library</div>
-      <a href="{{ url_for('risk') }}" class="nav-item {{ 'active' if path.startswith('/risk') }}">
-        <i class="bi bi-shield-exclamation"></i> Risk Engine
+        <i class="bi bi-magic"></i> Scenario Predictions
       </a>
       <a href="{{ url_for('report') }}" class="nav-item {{ 'active' if path.startswith('/report') }}">
-        <i class="bi bi-file-earmark-text"></i> Reports
+        <i class="bi bi-file-earmark-text"></i> Executive Report
       </a>
       <a href="{{ url_for('history') }}" class="nav-item {{ 'active' if path.startswith('/history') }}">
-        <i class="bi bi-clock-history"></i> History
-      </a>
-      <a href="{{ url_for('settings') }}" class="nav-item {{ 'active' if path.startswith('/settings') }}">
-        <i class="bi bi-gear"></i> Settings
+        <i class="bi bi-clock-history"></i> Decision History
       </a>
     </nav>
     
@@ -98,5 +119,218 @@
   
 </div>
 
+<!-- ── Floating Business Assistant Trigger ──────────────────────────────── -->
+{% set page_cta = "Ask about my business" %}
+{% if path.startswith('/diagnosis') %}
+  {% set page_cta = "Ask about this diagnosis" %}
+{% elif path.startswith('/risk') %}
+  {% set page_cta = "Ask about this risk" %}
+{% elif path.startswith('/simulate') %}
+  {% set page_cta = "Ask about this scenario" %}
+{% elif path.startswith('/priority') %}
+  {% set page_cta = "Ask about priorities" %}
+{% elif path.startswith('/monday') %}
+  {% set page_cta = "Ask about this action plan" %}
+{% endif %}
+
+<button class="assistant-fab" id="openAssistantBtn" onclick="toggleAssistant(true)">
+  <i class="bi bi-chat-left-dots-fill text-primary" style="font-size: 1.1rem; color: #60a5fa !important;"></i>
+  <span>{{ page_cta }}</span>
+</button>
+
+<!-- ── Business Assistant Drawer ────────────────────────────────────────── -->
+<div class="assistant-backdrop" id="assistantBackdrop" onclick="toggleAssistant(false)"></div>
+<aside class="assistant-drawer" id="assistantDrawer">
+  <div class="assistant-header">
+    <div class="d-flex align-items-center gap-2">
+      <div style="background: rgba(37,99,235,0.2); width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+        <i class="bi bi-robot text-primary" style="color: #60a5fa !important;"></i>
+      </div>
+      <div>
+        <div style="font-weight: 700; font-size: 14px;">Business Assistant</div>
+        <div class="text-tiny" style="color: #94a3b8;">{{ current_company.company_name if current_company else 'Active Workspace' }}</div>
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button onclick="clearChatHistory()" class="btn btn-sm btn-outline-secondary py-0 px-2 text-tiny" title="Clear History" style="color: #cbd5e1; border-color: #475569;">
+        <i class="bi bi-trash"></i>
+      </button>
+      <button onclick="toggleAssistant(false)" class="btn btn-sm py-0 px-2" style="color: #cbd5e1; background: transparent; border: none; font-size: 1.2rem;">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+  </div>
+
+  <div class="p-3 bg-light border-bottom" id="suggestionPillsContainer" style="background: #f1f5f9;">
+    <div class="text-tiny text-secondary mb-1" style="font-weight: 600;">Suggested Questions:</div>
+    <div class="d-flex flex-wrap">
+      {% if path.startswith('/diagnosis') %}
+        <span class="suggestion-pill" onclick="sendSuggestedQuestion('What is my biggest problem?')">What is my biggest problem?</span>
+        <span class="suggestion-pill" onclick="sendSuggestedQuestion('Why did revenue or profit fall?')">Why did revenue or profit fall?</span>
+      {% elif path.startswith('/risk') %}
+        <span class="suggestion-pill" onclick="sendSuggestedQuestion('What is my biggest business risk?')">What is my biggest business risk?</span>
+        <span class="suggestion-pill" onclick="sendSuggestedQuestion('How do I mitigate my top risk?')">How do I mitigate my top risk?</span>
+      {% elif path.startswith('/simulate') %}
+        <span class="suggestion-pill" onclick="sendSuggestedQuestion('What happens if revenue increases 10%?')">What if revenue +10%?</span>
+        <span class="suggestion-pill" onclick="sendSuggestedQuestion('What happens if costs drop 10%?')">What if costs -10%?</span>
+      {% elif path.startswith('/monday') %}
+        <span class="suggestion-pill" onclick="sendSuggestedQuestion('What should I do on Monday?')">What should I do on Monday?</span>
+        <span class="suggestion-pill" onclick="sendSuggestedQuestion('What tasks are immediate?')">What tasks are immediate?</span>
+      {% else %}
+        <span class="suggestion-pill" onclick="sendSuggestedQuestion('What is my revenue growth?')">Revenue growth?</span>
+        <span class="suggestion-pill" onclick="sendSuggestedQuestion('What is my biggest risk?')">Biggest risk?</span>
+        <span class="suggestion-pill" onclick="sendSuggestedQuestion('What should I do first?')">What should I do first?</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="assistant-body" id="chatThread">
+    <div class="chat-bubble assistant">
+      👋 Hello! I am your grounded **Business Intelligence Assistant** for **{{ current_company.company_name if current_company else 'your business' }}**.
+      <br><br>
+      Ask me any quantitative or strategic question about your uploaded financials, diagnosed bottlenecks, risk analysis, or Monday action plan.
+    </div>
+  </div>
+
+  <div class="assistant-footer">
+    <form id="assistantChatForm" onsubmit="handleChatSubmit(event)" class="d-flex gap-2">
+      <input type="text" id="chatInput" class="form-control" placeholder="Ask about revenue, costs, risks..." autocomplete="off" style="font-size: 14px; border-radius: 8px;" required>
+      <button type="submit" id="chatSubmitBtn" class="btn btn-primary px-3" style="border-radius: 8px;">
+        <i class="bi bi-send-fill"></i>
+      </button>
+    </form>
+  </div>
+</aside>
+
+<script>
+let isAssistantOpen = false;
+
+function toggleAssistant(open) {
+  isAssistantOpen = open;
+  const drawer = document.getElementById('assistantDrawer');
+  const backdrop = document.getElementById('assistantBackdrop');
+  if (open) {
+    drawer.classList.add('open');
+    backdrop.classList.add('open');
+    loadChatHistory();
+    setTimeout(() => document.getElementById('chatInput').focus(), 300);
+  } else {
+    drawer.classList.remove('open');
+    backdrop.classList.remove('open');
+  }
+}
+
+function sendSuggestedQuestion(text) {
+  document.getElementById('chatInput').value = text;
+  document.getElementById('assistantChatForm').dispatchEvent(new Event('submit'));
+}
+
+async function loadChatHistory() {
+  try {
+    const res = await fetch('/api/chat/history');
+    const data = await res.json();
+    if (data.success && data.messages && data.messages.length > 0) {
+      const thread = document.getElementById('chatThread');
+      thread.innerHTML = '';
+      data.messages.forEach(msg => {
+        appendChatBubble(msg.role, msg.content, msg.sources);
+      });
+      scrollToBottom();
+    }
+  } catch (err) {
+    console.error("Failed to load chat history:", err);
+  }
+}
+
+async function clearChatHistory() {
+  if (!confirm("Clear conversation history for this company?")) return;
+  try {
+    await fetch('/api/chat/clear', { method: 'POST' });
+    const thread = document.getElementById('chatThread');
+    thread.innerHTML = '<div class="chat-bubble assistant">Conversation history cleared. How can I assist with your business analysis?</div>';
+  } catch (err) {
+    console.error("Failed to clear chat:", err);
+  }
+}
+
+function appendChatBubble(role, content, sources) {
+  const thread = document.getElementById('chatThread');
+  const bubble = document.createElement('div');
+  bubble.className = `chat-bubble ${role}`;
+  
+  // Format basic markdown bold and newlines cleanly
+  let formatted = content
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n\n/g, '<br><br>')
+    .replace(/\n/g, '<br>');
+  
+  let html = `<div>${formatted}</div>`;
+  
+  if (sources && sources.length > 0) {
+    html += `<div class="chat-sources">
+      <strong><i class="bi bi-shield-check text-success me-1"></i> Grounded on:</strong>
+      <ul>${sources.map(s => `<li>${s}</li>`).join('')}</ul>
+    </div>`;
+  }
+  
+  bubble.innerHTML = html;
+  thread.appendChild(bubble);
+  scrollToBottom();
+}
+
+function scrollToBottom() {
+  const thread = document.getElementById('chatThread');
+  thread.scrollTop = thread.scrollHeight;
+}
+
+async function handleChatSubmit(e) {
+  e.preventDefault();
+  const input = document.getElementById('chatInput');
+  const question = input.value.trim();
+  if (!question) return;
+  
+  input.value = '';
+  appendChatBubble('user', question);
+  
+  // Typing indicator bubble
+  const thread = document.getElementById('chatThread');
+  const typingBubble = document.createElement('div');
+  typingBubble.className = 'chat-bubble assistant';
+  typingBubble.id = 'typingBubble';
+  typingBubble.innerHTML = '<span class="text-secondary"><i class="bi bi-hourglass-split me-1"></i> Analyzing business context...</span>';
+  thread.appendChild(typingBubble);
+  scrollToBottom();
+
+  const submitBtn = document.getElementById('chatSubmitBtn');
+  submitBtn.disabled = true;
+
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: question })
+    });
+    const data = await res.json();
+    
+    // Remove typing indicator
+    const typing = document.getElementById('typingBubble');
+    if (typing) typing.remove();
+    
+    if (data.success) {
+      appendChatBubble('assistant', data.answer, data.sources);
+    } else {
+      appendChatBubble('assistant', data.error || 'Unable to process query at this moment.');
+    }
+  } catch (err) {
+    const typing = document.getElementById('typingBubble');
+    if (typing) typing.remove();
+    appendChatBubble('assistant', 'Error contacting Business Assistant. Please check connection.');
+  } finally {
+    submitBtn.disabled = false;
+  }
+}
+</script>
+
 </body>
 </html>
+

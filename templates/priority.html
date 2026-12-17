@@ -1,14 +1,158 @@
 {% extends 'base.html' %}
+{% block title %}PRICE Prioritization — Decisio{% endblock %}
 
 {% block content %}
-<div class="saas-card d-flex flex-column align-items-center justify-content-center" style="min-height: 60vh;">
-    <i class="bi bi-tools text-secondary mb-3" style="font-size: 3rem;"></i>
-    <h3 class="mb-2">Module Under Development</h3>
-    <p class="text-secondary text-center max-w-md">
-        This section is currently being developed and will be integrated soon.
-    </p>
-    <a href="{{ url_for('dashboard') }}" class="btn btn-primary mt-3">
-        <i class="bi bi-arrow-left me-2"></i> Return to Dashboard
-    </a>
+{% include 'components/company_header.html' %}
+{% include 'components/decision_journey.html' %}
+
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <div>
+        <h1 class="text-h2 mb-1">PRICE Decision Prioritization</h1>
+        <p class="text-secondary">Systematic evaluation of RCTMD dimensions using the PRICE prioritization formula.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('investigate') }}" class="btn btn-outline-secondary d-flex align-items-center gap-2">
+            <i class="bi bi-search"></i> Diagnosis
+        </a>
+        <a href="{{ url_for('risk') }}" class="btn btn-primary d-flex align-items-center gap-2">
+            <i class="bi bi-shield-check"></i> Continue to Risk
+        </a>
+    </div>
 </div>
+
+{% if not results or not results.get('scores') %}
+<div class="card text-center p-5 border-0 shadow-sm mb-5" style="background: rgba(37,99,235,0.02);">
+    <div style="font-size: 3rem; color: var(--color-primary); opacity: 0.5; margin-bottom: 20px;"><i class="bi bi-bar-chart-steps"></i></div>
+    <h4 class="text-h4 color-heading mb-3">Prioritization Scores Pending</h4>
+    <p class="text-body text-secondary" style="max-width: 500px; margin: 0 auto;">Run your business diagnosis to calculate PRICE priority scores for all five dimensions.</p>
+    <a href="{{ url_for('investigate') }}" class="btn btn-primary mt-4">Go to Diagnosis</a>
+</div>
+{% else %}
+
+<!-- PRICE FORMULA EXPLAINER BANNER -->
+<div class="card p-4 border-0 shadow-sm mb-4" style="background: linear-gradient(135deg, rgba(37,99,235,0.06), rgba(37,99,235,0.02)); border-left: 4px solid var(--color-primary) !important;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="text-tiny text-uppercase text-primary mb-1" style="font-weight: 700; letter-spacing: 0.08em;">Prioritization Logic</div>
+            <h3 class="text-h4 color-heading m-0">The PRICE Scoring Model</h3>
+            <p class="text-caption text-secondary m-0 mt-1">Grounded mathematical scoring to eliminate bias and isolate the highest-leverage decision first.</p>
+        </div>
+        <div class="p-3 rounded border bg-white shadow-sm" style="font-family: monospace; font-size: 0.95rem;">
+            <span class="text-success" style="font-weight: 700;">Priority Score</span> = 
+            <span class="text-primary font-weight-bold">P</span> (Profit) + 
+            <span class="text-danger font-weight-bold">R</span> (Risk) + 
+            <span class="text-warning font-weight-bold">I</span> (Immediacy) + 
+            <span class="text-info font-weight-bold">C</span> (Confidence) − 
+            <span class="text-secondary font-weight-bold">E</span> (Effort)
+            <span class="badge badge-neutral ms-2">Max 20</span>
+        </div>
+    </div>
+</div>
+
+<!-- RANKED RCTMD DIMENSIONS LIST -->
+<div class="card p-0 border-0 shadow-sm mb-5 overflow-hidden">
+    <div class="px-4 py-3 border-bottom d-flex justify-content-between align-items-center" style="background: var(--bg-main);">
+        <h3 class="text-h4 color-heading m-0">RCTMD Dimension Priority Ranking</h3>
+        <span class="badge badge-primary">Ranked #1 to #5</span>
+    </div>
+
+    <div class="p-4 d-flex flex-column gap-4">
+        {% for area, data in results.ranked %}
+        <div class="p-4 rounded border position-relative" style="background: #fff; {% if loop.first %}border-color: #ef4444 !important; box-shadow: 0 4px 14px rgba(239,68,68,0.08);{% endif %}">
+            
+            {% if loop.first %}
+            <div style="position: absolute; top: -11px; left: 16px; background: #ef4444; color: white; font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 12px; text-transform: uppercase; letter-spacing: 0.05em;">
+                Primary Focus Area
+            </div>
+            {% endif %}
+
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div style="width: 44px; height: 44px; border-radius: 8px; background: {% if loop.first %}rgba(239,68,68,0.1){% else %}rgba(37,99,235,0.08){% endif %}; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
+                        <i class="bi {{ data.icon | default('bi-bullseye') }} {% if loop.first %}text-danger{% else %}text-primary{% endif %}"></i>
+                    </div>
+                    <div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="text-tiny text-secondary text-uppercase" style="font-weight: 700;">Rank #{{ loop.index }}</span>
+                            <h3 class="text-h3 color-heading m-0" style="font-size: 1.25rem;">{{ area }}</h3>
+                        </div>
+                        <div class="text-caption text-secondary">
+                            {% if loop.first %}Critical bottleneck requiring immediate intervention{% else %}Secondary dimension{% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-3">
+                    <div class="text-right">
+                        <span class="d-block text-tiny text-secondary text-uppercase" style="font-weight: 600;">Priority Score</span>
+                        <span class="text-h2 color-heading" style="font-weight: 800; font-size: 1.6rem;">{{ data.priority_score }}</span>
+                        <span class="text-tiny text-secondary">/ 20</span>
+                    </div>
+                    <span class="badge {% if data.priority_score >= 14 %}badge-danger{% elif data.priority_score >= 10 %}badge-warning{% else %}badge-success{% endif %}" style="font-size: 0.8rem; text-transform: uppercase;">
+                        {% if data.priority_score >= 14 %}Critical{% elif data.priority_score >= 10 %}Elevated{% else %}Moderate{% endif %}
+                    </span>
+                </div>
+            </div>
+
+            <!-- Diagnosis narrative -->
+            <p class="text-body color-heading mb-3" style="line-height: 1.6; font-size: 0.95rem;">
+                {{ data.diagnosis }}
+            </p>
+
+            <!-- PRICE Component Breakdown Bar -->
+            <div class="p-3 rounded mb-3" style="background: rgba(248,250,252,0.9); border: 1px solid var(--border-color);">
+                <div class="text-tiny text-uppercase text-secondary mb-2" style="font-weight: 700; letter-spacing: 0.05em;">PRICE Factor Breakdown</div>
+                <div class="grid grid-5 gap-2 text-center text-sm">
+                    <div class="p-2 rounded bg-white border">
+                        <span class="text-tiny text-primary d-block text-uppercase" style="font-weight: 700;">Profit Impact (P)</span>
+                        <strong class="text-body" style="font-size: 1.1rem;">{{ data.P }}</strong><span class="text-tiny text-secondary">/5</span>
+                    </div>
+                    <div class="p-2 rounded bg-white border">
+                        <span class="text-tiny text-danger d-block text-uppercase" style="font-weight: 700;">Risk (R)</span>
+                        <strong class="text-body" style="font-size: 1.1rem;">{{ data.R }}</strong><span class="text-tiny text-secondary">/5</span>
+                    </div>
+                    <div class="p-2 rounded bg-white border">
+                        <span class="text-tiny text-warning d-block text-uppercase" style="font-weight: 700;">Immediacy (I)</span>
+                        <strong class="text-body" style="font-size: 1.1rem;">{{ data.I }}</strong><span class="text-tiny text-secondary">/5</span>
+                    </div>
+                    <div class="p-2 rounded bg-white border">
+                        <span class="text-tiny text-info d-block text-uppercase" style="font-weight: 700;">Confidence (C)</span>
+                        <strong class="text-body" style="font-size: 1.1rem;">{{ data.C }}</strong><span class="text-tiny text-secondary">/5</span>
+                    </div>
+                    <div class="p-2 rounded bg-white border">
+                        <span class="text-tiny text-secondary d-block text-uppercase" style="font-weight: 700;">Effort (E) [−]</span>
+                        <strong class="text-body" style="font-size: 1.1rem;">{{ data.E }}</strong><span class="text-tiny text-secondary">/5</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Supporting Evidence -->
+            {% if data.evidence %}
+            <div class="text-caption text-secondary d-flex align-items-center gap-2">
+                <i class="bi bi-search text-primary"></i>
+                <span><strong>Evidence:</strong> {{ data.evidence[0] }}</span>
+            </div>
+            {% endif %}
+
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Workflow Buttons -->
+<div class="d-flex justify-content-between align-items-center mb-5">
+    <a href="{{ url_for('investigate') }}" class="btn btn-outline-secondary px-4 py-2" style="font-weight: 600;">
+        <i class="bi bi-arrow-left me-2"></i> Back to Diagnosis
+    </a>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('risk') }}" class="btn btn-outline-secondary px-4 py-2" style="font-weight: 600;">
+            Risk Engine <i class="bi bi-shield ms-1"></i>
+        </a>
+        <a href="{{ url_for('simulate') }}" class="btn btn-primary px-4 py-2" style="font-weight: 600;">
+            Continue to Simulation <i class="bi bi-arrow-right ms-2"></i>
+        </a>
+    </div>
+</div>
+
+{% endif %}
 {% endblock %}

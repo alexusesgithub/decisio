@@ -263,18 +263,18 @@
                     </div>
                 </div>
 
-                <!-- 7-Day Roadmap (Monday Actions) -->
+                <!-- Monday Action Plan -->
                 {% if results.monday_plan %}
                 <div class="mt-4 pt-4 border-top" style="border-style: dashed !important;">
                     <div class="text-body color-heading mb-3" style="font-weight: 600;">
-                        <i class="bi bi-calendar-check color-success me-2"></i> Monday Morning Actions (7-Day Roadmap)
+                        <i class="bi bi-calendar-check color-success me-2"></i> Monday Morning Actions
                     </div>
                     <div class="d-flex flex-column gap-3">
                         {% for action in results.monday_plan[:3] %}
                         <div class="d-flex align-items-start gap-3">
                             <div style="width: 24px; height: 24px; border-radius: 50%; background: rgba(16,185,129,0.1); color: var(--color-success); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px;">{{ loop.index }}</div>
                             <div>
-                                <div class="text-caption color-heading mb-1" style="font-weight: 600; line-height: 1.4;">{{ action.task }}</div>
+                                <div class="text-caption color-heading mb-1" style="font-weight: 600; line-height: 1.4;">{{ action.action or action.task }}</div>
                                 <div class="text-tiny text-secondary"><i class="bi bi-person me-1"></i>{{ action.owner }}</div>
                             </div>
                         </div>

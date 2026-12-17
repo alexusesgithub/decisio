@@ -1,0 +1,28 @@
+{%- set parsed_file = parsed_file or current_company_data -%}
+{#- Period count: uploaded files expose row_count; the demo exposes per-metric counts in summary. -#}
+{%- set ns = namespace(periods=0) -%}
+{%- if parsed_file and parsed_file.get('row_count') -%}
+    {%- set ns.periods = parsed_file.row_count -%}
+{%- elif parsed_file and parsed_file.get('summary') -%}
+    {%- for cat in parsed_file.summary.values() if cat is mapping -%}
+        {%- for stat in cat.values() if stat is mapping and stat.get('count') -%}
+            {%- if stat['count'] > ns.periods %}{% set ns.periods = stat['count'] %}{% endif -%}
+        {%- endfor -%}
+    {%- endfor -%}
+{%- endif -%}
+<div class="card bg-light border-0 mb-4 p-4 flex-row flex-wrap align-items-center justify-content-between gap-3" style="border-radius: 12px;">
+    <div>
+        <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700; letter-spacing: 0.05em;">Current Company</div>
+        <h2 class="h4 mb-1" style="font-weight: 700;">{{ current_company.company_name }}</h2>
+        <div class="d-flex flex-wrap align-items-center gap-3 text-secondary" style="font-size: 0.9rem;">
+            <span><i class="bi bi-tag-fill me-1"></i> {{ current_company.industry or 'Industry not set' }}</span>
+            <span><i class="bi bi-calendar3 me-1"></i> Data period: {% if ns.periods %}{{ ns.periods }} periods{% else %}no data uploaded{% endif %}</span>
+            {% if parsed_file and parsed_file.get('filename') %}
+            <span><i class="bi bi-file-earmark-spreadsheet me-1"></i> {{ parsed_file.filename }}</span>
+            {% endif %}
+        </div>
+    </div>
+    <div>
+        <a href="{{ url_for('workspace') }}" class="btn btn-outline-secondary btn-sm" style="font-weight: 600;">Switch Company</a>
+    </div>
+</div>

@@ -15,6 +15,7 @@ No static templates. Every sentence uses real data from the upload.
 Falls back to intake form signals if no file was uploaded.
 """
 
+import re
 from typing import Optional
 
 
@@ -56,11 +57,11 @@ SCENARIOS = {
         "color": "#e11d48"
     },
 }
-
-
 # ─────────────────────────────────────────────────────────────────────────────
 # DATA EXTRACTION HELPERS — pull real numbers from parsed_file
 # ─────────────────────────────────────────────────────────────────────────────
+
+
 
 def _extract_metrics(parsed_file: Optional[dict]) -> dict:
     """
@@ -188,24 +189,27 @@ def _trend_word(trend: Optional[str]) -> str:
 # MAIN ENTRY POINT
 # ─────────────────────────────────────────────────────────────────────────────
 
-def simulate_scenario(scenario_key: str, business_data: dict, results: dict, parsed_file: Optional[dict] = None) -> dict:
+def simulate_scenario(scenario_key: str, business_data: dict = None, results: dict = None, parsed_file: Optional[dict] = None) -> dict:
     """
     Run a decision simulation for the given scenario.
     Uses real data from parsed_file wherever available.
-
-    Args:
-        scenario_key: One of the SCENARIOS keys
-        business_data: form_data dict from intake
-        results: scored results dict from analyze_business/score_business
-        parsed_file: output from excel_parser.parse_uploaded_file()
-
-    Returns:
-        Full simulation result dict with dynamically generated analysis.
     """
     if scenario_key not in SCENARIOS:
         return {"error": f"Unknown scenario: {scenario_key}"}
 
     meta = SCENARIOS[scenario_key]
+    
+    # Handle if parsed_file was passed as 2nd arg and business_data as 4th arg
+    if isinstance(business_data, dict) and ('summary' in business_data or 'metrics' in business_data or 'row_count' in business_data):
+        if not parsed_file or not isinstance(parsed_file, dict) or not ('summary' in parsed_file):
+            temp = parsed_file
+            parsed_file = business_data
+            business_data = temp
+
+    business_data = business_data or {}
+    results = results or {}
+    parsed_file = parsed_file or {}
+
     metrics = _extract_metrics(parsed_file)
 
     # Business context from intake form
@@ -214,6 +218,7 @@ def simulate_scenario(scenario_key: str, business_data: dict, results: dict, par
     team_struggle   = business_data.get("team_struggle", "").lower()
     competitor_info = business_data.get("competitor_info", "").lower()
     top_area        = results.get("top_area", "Revenue") if results else "Revenue"
+
 
     dispatchers = {
         "increase_marketing": _sim_increase_marketing,
@@ -231,7 +236,26 @@ def simulate_scenario(scenario_key: str, business_data: dict, results: dict, par
 # COMMON BUILDER
 # ─────────────────────────────────────────────────────────────────────────────
 
+_UNSIZED = re.compile(r"(?:₹)?N/A(?:/period)?")
+
+
+def _clean(value):
+    """
+    Replace "N/A" placeholders that appear when a metric is missing from the
+    uploaded data (e.g. "could free N/A/period") with readable wording.
+    """
+    if isinstance(value, str):
+        return _UNSIZED.sub("an amount that needs more data to size", value)
+    if isinstance(value, list):
+        return [_clean(v) for v in value]
+    return value
+
+
 def _build(meta, positives, negatives, financial, probability, recommendation, confidence, kpis, warning=None, data_points=None):
+    positives, negatives, financial, recommendation, warning, data_points = (
+        _clean(positives), _clean(negatives), _clean(financial),
+        _clean(recommendation), _clean(warning), _clean(data_points),
+    )
     return {
         "scenario":        meta["label"],
         "icon":            meta["icon"],
@@ -418,7 +442,10 @@ def _sim_reduce_costs(meta, m, data, results, rev_status, problem, top_area, com
         )
         positives = ["Frees up capital for higher-priority investments", "Improves cash efficiency"]
         negatives = ["Wrong cuts damage revenue capability", "Requires full cost audit first"]
-        financial = f"Selective 10% overhead cut could free {_fmt(m['expense_avg'] * 0.10 if m['expense_avg'] else None)}/period for reallocation."
+        if m['expense_avg']:
+            financial = f"Selective 10% overhead cut could free {_fmt(m['expense_avg'] * 0.10)}/period for reallocation."
+        else:
+            financial = "Upload expense data to size the savings from a selective 10% overhead cut."
         warning = None
 
     kpis = ["Gross Margin %", "Operating cost as % of revenue", "Cash flow from operations", "Cost per unit of revenue"]

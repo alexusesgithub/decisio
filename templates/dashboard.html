@@ -1,141 +1,306 @@
 {% extends 'base.html' %}
-{% block title %}Enterprise Dashboard{% endblock %}
+{% block title %}Company Overview & Business Snapshot - Decisio{% endblock %}
 
 {% block head %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 {% endblock %}
 
 {% block content %}
-{% set company = session.get('company', {}) %}
-{% set diagnoses = session.get('diagnoses', []) %}
-{% set has_results = (diagnoses | length) > 0 %}
-{% set latest = diagnoses[-1] if has_results else none %}
+{% include 'components/company_header.html' %}
+{% include 'components/decision_journey.html' %}
 
-<div class="mb-5 pb-4 border-bottom">
-    <p class="text-caption text-secondary mb-1">Good morning</p>
-    <h1 class="text-h2">Welcome back, {{ session.get('user_name', 'Founder') }}</h1>
+<!-- 1. COMPANY METADATA & PROFILE CARD -->
+<div class="card p-4 border-0 shadow-sm mb-4" style="background: linear-gradient(135deg, rgba(37,99,235,0.04), rgba(37,99,235,0.01)); border-left: 4px solid var(--color-primary) !important;">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+            <span class="badge badge-primary text-uppercase" style="letter-spacing: 0.05em; font-size: 11px;">Active Workspace Profile</span>
+            <h2 class="text-h3 color-heading m-0 mt-1">{{ current_company.company_name }}</h2>
+        </div>
+        <a href="{{ url_for('intake') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-pencil-square me-1"></i> Edit Profile / Upload Data
+        </a>
+    </div>
+
+    <div class="grid grid-5 gap-3 pt-2">
+        <div class="p-3 rounded bg-white border">
+            <span class="text-tiny text-secondary text-uppercase d-block mb-1" style="font-weight: 600;">Industry</span>
+            <strong class="color-heading text-sm">{{ current_company.industry | default('SaaS / Services') }}</strong>
+        </div>
+        <div class="p-3 rounded bg-white border">
+            <span class="text-tiny text-secondary text-uppercase d-block mb-1" style="font-weight: 600;">Team Size</span>
+            <strong class="color-heading text-sm">{{ current_company.team_size | default('10–25') }}</strong>
+        </div>
+        <div class="p-3 rounded bg-white border">
+            <span class="text-tiny text-secondary text-uppercase d-block mb-1" style="font-weight: 600;">Revenue Range</span>
+            <strong class="color-heading text-sm">{{ current_company.revenue_range | default('₹5 Cr – ₹10 Cr') }}</strong>
+        </div>
+        <div class="p-3 rounded bg-white border">
+            <span class="text-tiny text-secondary text-uppercase d-block mb-1" style="font-weight: 600;">Business Stage</span>
+            <strong class="color-heading text-sm">{{ current_company.business_age | default('3–5 years') }}</strong>
+        </div>
+        <div class="p-3 rounded bg-white border">
+            <span class="text-tiny text-secondary text-uppercase d-block mb-1" style="font-weight: 600;">Primary Goal</span>
+            <strong class="color-heading text-sm text-truncate d-block" title="{{ current_company.goals }}">{{ current_company.goals | default('Margin Optimization') }}</strong>
+        </div>
+    </div>
 </div>
 
-{% if not company.company_name %}
-<div class="card p-5 text-center mx-auto" style="max-width: 600px;">
-    <h3 class="text-h3 color-heading mb-3">No Workspace Detected</h3>
-    <p class="text-body text-secondary mb-4">Please set up your company workspace to unlock the AI dashboard.</p>
-    <a href="{{ url_for('workspace') }}" class="btn btn-primary">Setup Workspace</a>
+{% if not parsed_file or not parsed_file.get('success') %}
+<!-- EMPTY / NO SPREADSHEET UPLOADED STATE -->
+<div class="card p-5 text-center mx-auto border-0 shadow-sm mb-5" style="max-width: 680px; margin-top: 30px;">
+    <div style="font-size: 3.5rem; color: var(--color-primary); opacity: 0.6; margin-bottom: 16px;">
+        <i class="bi bi-file-earmark-spreadsheet"></i>
+    </div>
+    <h3 class="text-h3 color-heading mb-2">Upload Business Data to Unlock Live Analysis</h3>
+    <p class="text-body text-secondary mb-4 mx-auto" style="max-width: 500px; line-height: 1.6;">
+        Upload your historical financials (Excel or CSV) to automatically compute revenue trajectories, gross margin compression, and behavioral risk signals.
+    </p>
+    
+    <form action="{{ url_for('intake_submit') }}" method="POST" enctype="multipart/form-data" class="mb-4">
+        <div class="input-group mb-3" style="max-width: 460px; margin: 0 auto;">
+            <input type="file" name="company_file" accept=".csv, .xlsx, .xls" class="form-control" required>
+            <button type="submit" class="btn btn-primary px-4">Upload & Analyze</button>
+        </div>
+    </form>
+    
+    <div class="d-flex justify-content-center gap-3 pt-3 border-top text-caption text-secondary">
+        <span><i class="bi bi-check2-circle text-success me-1"></i> Multi-period Trend Detection</span>
+        <span><i class="bi bi-check2-circle text-success me-1"></i> Behavioral Anomaly Signals</span>
+        <span><i class="bi bi-check2-circle text-success me-1"></i> PRICE Grounded Prioritization</span>
+    </div>
 </div>
+
 {% else %}
 
-<div class="grid grid-4 gap-4 mb-5">
-    <!-- Top Level Metrics -->
-    <div class="card p-4">
-        <div class="text-tiny text-uppercase text-secondary mb-2" style="font-weight: 700;">Business Health</div>
-        <div class="text-h2 color-heading mb-1">{{ latest.results.confidence if has_results else 'N/A' }}%</div>
-        <div class="text-caption text-secondary"><i class="bi bi-activity text-success"></i> AI Confidence Score</div>
-    </div>
-    
-    <div class="card p-4">
-        <div class="text-tiny text-uppercase text-secondary mb-2" style="font-weight: 700;">Primary Bottleneck</div>
-        <div class="text-h3 color-heading mb-1">{{ latest.results.top_area if has_results else 'Unknown' }}</div>
-        <div class="text-caption text-secondary">Immediate priority</div>
-    </div>
-    
-    <div class="card p-4">
-        <div class="text-tiny text-uppercase text-secondary mb-2" style="font-weight: 700;">Expected ROI</div>
-        <div class="text-h3 color-success mb-1">{{ latest.results.metrics.expected_roi if has_results else 'N/A' }}</div>
-        <div class="text-caption text-secondary">If action plan executed</div>
-    </div>
-    
-    <div class="card p-4" style="background: var(--color-primary); color: white;">
-        <div class="text-tiny text-uppercase mb-2" style="font-weight: 700; opacity: 0.8;">Action Required</div>
-        <div class="text-h3 mb-1">{{ latest.results.metrics.priority_level if has_results else 'Setup Needed' }}</div>
-        <a href="{{ url_for('monday') if has_results else url_for('intake') }}" class="text-caption" style="color: white; text-decoration: underline;">View Plan <i class="bi bi-arrow-right"></i></a>
-    </div>
-</div>
+<!-- 2. CONCISE BUSINESS SNAPSHOT -->
+{% set summary = parsed_file.get('summary', {}) %}
+{% set signals = investigation.get('behavioral_signals', {}).get('signals', []) %}
+{% set patterns = investigation.get('behavioral_signals', {}).get('patterns', []) %}
 
-<div class="grid grid-2 gap-5 mb-5">
-    <!-- Department Scores Radar -->
-    <div class="card p-4">
-        <h4 class="text-h4 color-heading mb-4">RCTMD Health Scores</h4>
-        <canvas id="rctmdChart" height="250"></canvas>
-    </div>
-    
-    <!-- Risk Distribution -->
-    <div class="card p-4">
-        <h4 class="text-h4 color-heading mb-4">Risk Distribution</h4>
-        <canvas id="riskChart" height="250"></canvas>
-    </div>
-</div>
+<div class="text-tiny text-uppercase text-secondary mb-3" style="font-weight: 700; letter-spacing: 0.08em;">Concise Business Snapshot</div>
 
-<div class="card p-4 mb-5">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h4 class="text-h4 color-heading m-0">Recent Diagnoses Timeline</h4>
-        <a href="{{ url_for('history') }}" class="btn btn-outline btn-sm">View All</a>
-    </div>
-    {% if has_results %}
-        {% for d in diagnoses[-3:] %}
-        <div class="d-flex align-items-center gap-4 py-3 border-bottom">
-            <div style="width: 12px; height: 12px; border-radius: 50%; background: var(--color-primary);"></div>
-            <div style="flex: 1;">
-                <div class="text-body color-heading" style="font-weight: 600;">Version {{ d.id }} Diagnosis</div>
-                <div class="text-caption text-secondary">Identified {{ d.results.top_area }} as critical bottleneck</div>
+<div class="grid grid-4 gap-4 mb-4">
+    
+    <!-- REVENUE CARD -->
+    <div class="card p-4 border-0 shadow-sm bg-white" style="border-left: 4px solid var(--color-success) !important;">
+        <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Revenue Trend</div>
+        {% set rev_stat = summary.get('sales', {}) %}
+        {% set rev_key = rev_stat.keys() | list | first if rev_stat else None %}
+        {% if rev_key %}
+            {% set rdata = rev_stat[rev_key] %}
+            <div class="text-h3 color-heading mb-1" style="font-size: 1.4rem;">
+                ₹{{ "{:,.0f}".format(rdata.avg) if rdata.avg else 'N/A' }}
+                <span class="text-caption text-secondary">/ period</span>
             </div>
-            <div class="text-caption text-secondary">{{ d.date }}</div>
-            <a href="{{ url_for('diagnosis') }}" class="btn btn-sm btn-outline">View</a>
-        </div>
-        {% endfor %}
-    {% else %}
-        <p class="text-secondary text-caption text-center py-4">No diagnosis history yet. <a href="{{ url_for('intake') }}">Run a diagnosis</a> to populate timeline.</p>
-    {% endif %}
+            <div class="text-sm font-weight-bold" style="color: {% if rdata.trend == 'increasing' %}var(--color-success){% elif rdata.trend == 'decreasing' %}var(--color-danger){% else %}var(--color-warning){% endif %};">
+                {% if rdata.trend == 'increasing' %}↑ Increasing{% elif rdata.trend == 'decreasing' %}↓ Declining{% else %}→ Stable{% endif %}
+            </div>
+        {% else %}
+            <div class="text-sm text-secondary">Data unavailable in dataset</div>
+        {% endif %}
+    </div>
+
+    <!-- COST CARD -->
+    <div class="card p-4 border-0 shadow-sm bg-white" style="border-left: 4px solid var(--color-danger) !important;">
+        <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Cost Trajectory</div>
+        {% set exp_stat = summary.get('expenses', {}) %}
+        {% set exp_key = exp_stat.keys() | list | first if exp_stat else None %}
+        {% if exp_key %}
+            {% set edata = exp_stat[exp_key] %}
+            <div class="text-h3 color-heading mb-1" style="font-size: 1.4rem;">
+                ₹{{ "{:,.0f}".format(edata.avg) if edata.avg else 'N/A' }}
+                <span class="text-caption text-secondary">/ period</span>
+            </div>
+            <div class="text-sm font-weight-bold" style="color: {% if edata.trend == 'increasing' %}var(--color-danger){% elif edata.trend == 'decreasing' %}var(--color-success){% else %}var(--color-warning){% endif %};">
+                {% if edata.trend == 'increasing' %}↑ Rising Expenses{% elif edata.trend == 'decreasing' %}↓ Declining Costs{% else %}→ Stable{% endif %}
+            </div>
+        {% else %}
+            <div class="text-sm text-secondary">Data unavailable in dataset</div>
+        {% endif %}
+    </div>
+
+    <!-- MARGIN CARD -->
+    <div class="card p-4 border-0 shadow-sm bg-white" style="border-left: 4px solid var(--color-primary) !important;">
+        <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Operating Margin</div>
+        {% set rev_total = rev_stat[rev_key].total if rev_key and rev_stat[rev_key].total else 0 %}
+        {% set exp_total = exp_stat[exp_key].total if exp_key and exp_stat[exp_key].total else 0 %}
+        {% if rev_total > 0 and exp_total > 0 %}
+            {% set margin = ((rev_total - exp_total) / rev_total * 100) | round(1) %}
+            <div class="text-h3 color-heading mb-1" style="font-size: 1.4rem;">{{ margin }}%</div>
+            <div class="text-sm font-weight-bold" style="color: {% if margin >= 20 %}var(--color-success){% elif margin >= 10 %}var(--color-warning){% else %}var(--color-danger){% endif %};">
+                {% if margin >= 20 %}Healthy Margin{% elif margin >= 10 %}Margin Pressure{% else %}Critical Compression{% endif %}
+            </div>
+        {% else %}
+            <div class="text-sm text-secondary">Data unavailable in dataset</div>
+        {% endif %}
+    </div>
+
+    <!-- CUSTOMER CARD -->
+    <div class="card p-4 border-0 shadow-sm bg-white" style="border-left: 4px solid var(--color-warning) !important;">
+        <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Customer Trajectory</div>
+        {% set cust_stat = summary.get('customers', {}) %}
+        {% set cust_key = cust_stat.keys() | list | first if cust_stat else None %}
+        {% if cust_key %}
+            {% set cdata = cust_stat[cust_key] %}
+            <div class="text-h3 color-heading mb-1" style="font-size: 1.4rem;">
+                {{ "{:,.0f}".format(cdata.avg) if cdata.avg else 'N/A' }}
+            </div>
+            <div class="text-sm font-weight-bold" style="color: {% if cdata.trend == 'increasing' %}var(--color-success){% elif cdata.trend == 'decreasing' %}var(--color-danger){% else %}var(--color-warning){% endif %};">
+                {% if cdata.trend == 'decreasing' %}↓ Customer Churn Alert{% else %}→ Customer Retention Stable{% endif %}
+            </div>
+        {% else %}
+            <div class="text-sm text-secondary">Data unavailable in dataset</div>
+        {% endif %}
+    </div>
+
 </div>
 
-{% if has_results %}
+<!-- TOP BUSINESS SIGNAL BANNER -->
+{% if patterns %}
+<div class="card p-4 mb-5 border-0 shadow-sm" style="background: rgba(245,158,11,0.06); border-left: 4px solid var(--color-warning) !important;">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+        <div class="text-tiny text-uppercase text-warning" style="font-weight: 700; letter-spacing: 0.08em;">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i> Top Behavioral Business Signal
+        </div>
+        <span class="badge badge-warning">Requires Investigation</span>
+    </div>
+    <h3 class="text-h4 color-heading mb-1" style="font-size: 1.15rem;">{{ patterns[0].name }}</h3>
+    <p class="m-0 text-secondary text-sm" style="line-height: 1.6;">{{ patterns[0].description }}</p>
+</div>
+{% endif %}
+
+<!-- 3. DATA CHARTS -->
+<div class="text-tiny text-uppercase text-secondary mb-3" style="font-weight: 700; letter-spacing: 0.08em;">Financial & Operational Trends</div>
+
+<div class="grid grid-2 gap-4 mb-5">
+    <div class="card p-4 border-0 shadow-sm bg-white">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <span class="text-body color-heading font-weight-bold">Revenue vs Costs Trend</span>
+            <span class="text-tiny text-secondary">Chronological Periods</span>
+        </div>
+        <div style="height: 250px;" id="financialChartContainer">
+            <canvas id="financialChart"></canvas>
+        </div>
+    </div>
+    
+    <div class="card p-4 border-0 shadow-sm bg-white">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <span class="text-body color-heading font-weight-bold">Customer Activity & Operational Volume</span>
+            <span class="text-tiny text-secondary">Activity by Period</span>
+        </div>
+        <div style="height: 250px;" id="operationalChartContainer">
+            <canvas id="operationalChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- 4. CTA TO START INVESTIGATION -->
+<div class="card p-4 border-0 shadow-sm text-center mb-5" style="background: var(--color-heading); color: #ffffff;">
+    <h3 class="text-h3 text-white mb-2">Ready to find the root cause of this business pattern?</h3>
+    <p class="mb-4 mx-auto" style="color: rgba(255,255,255,0.78); max-width: 600px;">
+        Proceed to the AI Investigation to isolate bottlenecks, evaluate PRICE priority scores, and simulate strategic decisions.
+    </p>
+    <div>
+        <a href="{{ url_for('investigate') }}" class="btn btn-primary px-5 py-3" style="font-size: 1rem; font-weight: 700;">
+            Start Business Diagnosis & Investigation <i class="bi bi-arrow-right ms-2"></i>
+        </a>
+    </div>
+</div>
+
 <script>
 document.addEventListener("DOMContentLoaded", function() {
-    // Inject Dynamic Data from session
-    const scores = {{ latest.results.scores | tojson if has_results else '{}' }};
-    const labels = ["Revenue", "Cost", "Team", "Market", "Decision"];
-    const dataPoints = labels.map(l => scores[l] ? scores[l].priority_score : 0);
-    
-    // RCTMD Radar Chart
-    new Chart(document.getElementById('rctmdChart'), {
-        type: 'radar',
-        data: {
-            labels: labels,
-            datasets: [{
-                label: 'Priority Score (Lower is Better Health)',
-                data: dataPoints,
-                backgroundColor: 'rgba(37,99,235,0.2)',
-                borderColor: 'rgba(37,99,235,1)',
-                pointBackgroundColor: 'rgba(37,99,235,1)',
-                borderWidth: 2
-            }]
-        },
-        options: {
-            scales: { r: { min: 0, max: 20 } },
-            plugins: { legend: { display: false } }
-        }
-    });
+    let rawData = {{ parsed_file.get('metrics', {}) | tojson }} || {};
 
-    // Risk Doughnut Chart (Simulated distribution based on scores)
-    new Chart(document.getElementById('riskChart'), {
-        type: 'doughnut',
-        data: {
-            labels: labels,
-            datasets: [{
-                data: dataPoints,
-                backgroundColor: ['#ef4444', '#f59e0b', '#3b82f6', '#10b981', '#8b5cf6'],
-                borderWidth: 0
-            }]
-        },
-        options: {
-            cutout: '75%',
-            plugins: {
-                legend: { position: 'right' }
-            }
+    // Two metric shapes exist: uploaded files produce {category: {columns, data}},
+    // the built-in demo produces flat series {months, revenue, expenses, customers}.
+    // Normalise the flat shape so both render through the same code path.
+    let periodLabels = null;
+    if (Array.isArray(rawData.revenue) || Array.isArray(rawData.expenses) || Array.isArray(rawData.customers)) {
+        const toSeries = (arr, key) => Array.isArray(arr) ? { columns: [key], data: arr.map(v => ({ [key]: v })) } : null;
+        periodLabels = Array.isArray(rawData.months) ? rawData.months : null;
+        rawData = {
+            sales: toSeries(rawData.revenue, 'Revenue'),
+            expenses: toSeries(rawData.expenses, 'Expenses'),
+            customers: toSeries(rawData.customers, 'Active Customers'),
+        };
+    }
+    const labelsFor = (n) => Array.from({ length: n }, (_, i) => (periodLabels && periodLabels[i]) || ('Period ' + (i + 1)));
+    const inrTicks = { callback: v => '₹' + (Math.abs(v) >= 1e7 ? (v / 1e7).toFixed(1) + ' Cr' : Math.abs(v) >= 1e5 ? (v / 1e5).toFixed(1) + ' L' : v.toLocaleString('en-IN')) };
+
+    const salesData = rawData.sales ? rawData.sales.data : [];
+    const expensesData = rawData.expenses ? rawData.expenses.data : [];
+    const salesKey = rawData.sales && rawData.sales.columns ? rawData.sales.columns[0] : null;
+    const expensesKey = rawData.expenses && rawData.expenses.columns ? rawData.expenses.columns[0] : null;
+
+    const maxLen = Math.max(salesData.length, expensesData.length);
+    if (typeof Chart !== 'undefined' && maxLen > 0 && (salesKey || expensesKey)) {
+        const labels = labelsFor(maxLen);
+
+        const datasets = [];
+        if (salesKey) {
+            datasets.push({
+                label: 'Revenue (₹)',
+                data: salesData.map(r => r[salesKey]),
+                borderColor: '#10b981',
+                backgroundColor: 'rgba(16, 185, 129, 0.08)',
+                tension: 0.35,
+                fill: true,
+                borderWidth: 2
+            });
         }
-    });
+        if (expensesKey) {
+            datasets.push({
+                label: 'Costs (₹)',
+                data: expensesData.map(r => r[expensesKey]),
+                borderColor: '#ef4444',
+                backgroundColor: 'transparent',
+                tension: 0.35,
+                borderWidth: 2
+            });
+        }
+
+        new Chart(document.getElementById('financialChart'), {
+            type: 'line',
+            data: { labels: labels, datasets: datasets },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom' } },
+                scales: { y: { beginAtZero: false, ticks: inrTicks } }
+            }
+        });
+    } else {
+        document.getElementById('financialChartContainer').innerHTML = '<div class="d-flex align-items-center justify-content-center h-100 text-secondary text-sm"><i class="bi bi-info-circle me-1"></i> No financial time-series metrics present in uploaded file.</div>';
+    }
+
+    const customersData = rawData.customers ? rawData.customers.data : [];
+    const custKey = rawData.customers && rawData.customers.columns ? rawData.customers.columns[0] : null;
+    
+    if (typeof Chart !== 'undefined' && customersData.length > 0 && custKey) {
+        const custLabels = labelsFor(customersData.length);
+        new Chart(document.getElementById('operationalChart'), {
+            type: 'bar',
+            data: {
+                labels: custLabels,
+                datasets: [{
+                    label: custKey,
+                    data: customersData.map(r => r[custKey]),
+                    backgroundColor: '#2563eb',
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom' } },
+                scales: { y: { beginAtZero: false } }
+            }
+        });
+    } else {
+        document.getElementById('operationalChartContainer').innerHTML = '<div class="d-flex align-items-center justify-content-center h-100 text-secondary text-sm"><i class="bi bi-info-circle me-1"></i> No customer/operational time-series metrics present in uploaded file.</div>';
+    }
 });
 </script>
-{% endif %}
 
 {% endif %}
 {% endblock %}
