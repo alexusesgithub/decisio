@@ -137,6 +137,7 @@ class OllamaModel:
 # ── Fallback Mock Client (no API key) ───────────────────────────────────────
 
 class _FallbackMockModel:
+    is_mock = True  # callers that need real language output should not rely on this model
     """Returns static JSON when no API key is available."""
 
     def __init__(self, model_name="mock"):

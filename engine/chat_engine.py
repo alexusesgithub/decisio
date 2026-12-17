@@ -39,6 +39,13 @@ QUESTION_TYPES = [
 ]
 
 
+_BUSINESS_WORDS = ("revenue", "sales", "cost", "expense", "profit", "margin", "customer", "team", "market",
+                   "price", "pricing", "cash", "growth", "business", "company", "decision", "plan", "data",
+                   "competitor", "hire", "hiring", "churn", "supplier", "order", "diagnos", "score",
+                   "make", "made", "earn", "money", "income", "spend", "spent", "month", "much", "year",
+                   "quarter", "client", "product", "staff", "employee", "loss", "debt", "invoice")
+
+
 def classify_question_intent(question: str) -> str:
     """Classifies user question into one of the 10 core question types."""
     q = question.lower().strip()
@@ -61,8 +68,9 @@ def classify_question_intent(question: str) -> str:
         return "comparison"
     elif any(w in q for w in ["growth", "margin", "percentage", "rate", "sum", "average", "total", "avg"]):
         return "calculation"
-    else:
+    if any(w in q for w in _BUSINESS_WORDS):
         return "metric_lookup"
+    return "off_topic"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -262,16 +270,18 @@ RULES:
 
     prompt = f"User Question ({intent}): {question}"
 
-    try:
-        response = model.generate_content(
-            f"{system_prompt}\n\n{prompt}",
-            generation_config={"temperature": 0.2}
-        )
-        answer_text = response.text.strip() if response and hasattr(response, 'text') else ""
-        if not answer_text or answer_text == "{}" or answer_text.startswith("Error"):
-            answer_text = _generate_deterministic_chat_response(intent, question, context, calc_data)
-    except Exception as e:
-        # Deterministic Fallback Generator
+    answer_text = ""
+    if not getattr(model, "is_mock", False):
+        try:
+            response = model.generate_content(
+                f"{system_prompt}\n\n{prompt}",
+                generation_config={"temperature": 0.2}
+            )
+            answer_text = response.text.strip() if response and hasattr(response, 'text') else ""
+        except Exception:
+            answer_text = ""
+    # No LLM, or it returned nothing usable (or JSON instead of prose): answer from the data directly.
+    if not answer_text or answer_text.startswith(("{", "[", "Error")):
         answer_text = _generate_deterministic_chat_response(intent, question, context, calc_data)
 
     # Save to SQLite
@@ -359,14 +369,29 @@ def _generate_deterministic_chat_response(intent: str, question: str, context: D
         return "Simulating a 10% revenue lift expands operating profit buffer while protecting working capital."
 
     elif intent == "action_plan":
-        monday_item = action_plans.get("monday_plan", [{}])[0].get("action", "Audit top 10 historical customer accounts.")
+        items = action_plans.get("monday_plan") or []
+        if not items:
+            return f"Your action plan isn't ready yet. Finish the investigation first, then ask again."
+        lines = []
+        for n, item in enumerate(items, 1):
+            when = f" ({item.get('time')}, {item.get('owner')})" if item.get("time") else ""
+            why = f" Why: {item.get('reason')}" if item.get("reason") else ""
+            lines.append(f"{n}. **{item.get('action')}**{when}.{why}")
         return (
-            f"**Your Monday Morning Priority:**\n\n"
-            f"1. **{monday_item}** (Time: 9:00 AM, Owner: Founder)\n\n"
-            f"Executing this addresses the primary root cause in **{top_area}** before moving into weekly milestone execution."
+            f"**Your Monday plan** targets the **{top_area}** bottleneck:\n\n" + "\n".join(lines) +
+            "\n\nThe full weekly and quarterly plan is on the Action Plan page."
         )
 
     else:
+        business_words = ("revenue", "sales", "cost", "expense", "profit", "margin", "customer", "team", "market",
+                          "price", "pricing", "cash", "growth", "business", "company", "decision", "plan", "data",
+                          "competitor", "hire", "hiring", "churn", "supplier", "order", "diagnos", "score")
+        if not any(w in question.lower() for w in business_words):
+            return (
+                f"I can only answer questions about **{profile.get('company_name', 'your company')}**'s data and analysis. Try:\n"
+                "- *What is my biggest problem?*\n- *What should I do on Monday?*\n"
+                "- *What is my biggest risk?*\n- *What happens if I cut costs by 10%?*"
+            )
         return (
             f"Based on your business analysis for **{profile.get('company_name', 'your company')}**, "
             f"your immediate focus should be resolving the **{top_area}** bottleneck. "

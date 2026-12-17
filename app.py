@@ -16,11 +16,12 @@ Routes:
 
 from flask import Flask, render_template, request, session, redirect, url_for, flash
 from flask_session import Session
-from datetime import datetime
+from datetime import datetime, timezone
 from werkzeug.utils import secure_filename
 import sys
 import os
 import json
+import re
 import secrets
 
 from dotenv import load_dotenv
@@ -38,7 +39,6 @@ from prediction_engine import generate_predictions, PREDICTION_TYPES
 from demo_data import load_demo_session
 from simulation_engine import SCENARIOS, simulate_scenario
 from behavior_engine import extract_behavioral_signals
-from risk_engine import analyze_risks
 from decision_engine import generate_decision_recommendation
 from business_context import get_canonical_business_context, invalidate_company_context
 from chat_engine import ask_business_assistant
@@ -171,6 +171,46 @@ def _canonical_diagnosis(company_id, force_refresh=False):
     """
     context = get_canonical_business_context(company_id, force_refresh=force_refresh)
     return normalize_diagnosis(context.get('rctmd_diagnosis', {}))
+
+@app.template_filter('nice_date')
+def nice_date(value):
+    """Format a stored UTC timestamp as local time, e.g. '17 Dec 2026, 13:50'."""
+    try:
+        dt = datetime.strptime(str(value)[:19], '%Y-%m-%d %H:%M:%S').replace(tzinfo=timezone.utc)
+        return dt.astimezone().strftime('%d %b %Y, %H:%M')
+    except (ValueError, TypeError):
+        return str(value or '')
+
+
+def _load_snapshots(company_id):
+    """
+    Saved diagnosis versions, oldest first, each numbered ('v1', 'v2', ...) with
+    its normalised results and the score change against the previous version.
+    """
+    snapshots = []
+    for row in reversed(get_diagnoses(company_id)):
+        res = row['results_json']
+        if isinstance(res, str):
+            try:
+                res = json.loads(res)
+            except ValueError:
+                continue
+        res = normalize_diagnosis(res)
+        top = res.get('top_area', 'Unknown')
+        snapshots.append({
+            'id': row['id'],
+            'number': len(snapshots) + 1,
+            'date': row['created_at'],
+            'results': res,
+            'top_area': top,
+            'score': res.get('scores', {}).get(top, {}).get('priority_score', 0),
+            'confidence': res.get('confidence', 0) if not isinstance(res.get('confidence'), dict) else res['confidence'].get('score', 0),
+        })
+    for prev, cur in zip(snapshots, snapshots[1:]):
+        cur['prev_id'] = prev['id']
+        cur['changed_bottleneck'] = cur['top_area'] != prev['top_area']
+    return snapshots
+
 
 @app.context_processor
 def inject_company():
@@ -314,31 +354,28 @@ def intake_submit():
     
     update_company(company['id'], form_data)
 
-    if 'company_file' in request.files:
-        file = request.files['company_file']
-        if file and file.filename:
-            filename = secure_filename(file.filename)
-            filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
-            file.save(filepath)
-            parsed_json = parse_uploaded_file(filepath)
-            save_company_data(company['id'], filename, filepath, parsed_json)
+    upload = request.files.get('company_file')
+    if upload and upload.filename:
+        if not allowed_file(upload.filename):
+            flash('That file type is not supported. Upload a .csv or .xlsx file.', 'error')
+            return redirect(url_for('intake'))
+        filename = secure_filename(upload.filename) or 'upload.csv'
+        filepath = os.path.join(app.config['UPLOAD_FOLDER'], f"{company['id'][:8]}_{filename}")
+        upload.save(filepath)
+        parsed = parse_uploaded_file(filepath)
+        if not parsed.get('success'):
+            flash(f"We couldn't read that file: {parsed.get('error') or 'unknown error'}", 'error')
+            return redirect(url_for('intake'))
+        if not any(k != 'other' for k in (parsed.get('metrics') or {})):
+            flash("The file was read, but no revenue, cost or customer columns were found. "
+                  "Check the column headers against the template, or continue with the questionnaire alone.", 'warning')
+        save_company_data(company['id'], filename, filepath, parsed)
 
-    # Invalidate stale derived analysis immediately on new upload / intake
+    # New data or answers make any derived analysis stale: rebuild, then start a fresh interview.
     invalidate_company_context(company['id'])
-    
-    # Re-initialize fresh investigation state
     context = get_canonical_business_context(company['id'], force_refresh=True)
-    inv = {
-        "behavioral_signals": context.get("behavioral_signals", {}),
-        "answers": [],
-        "hypotheses": context.get("root_causes", []),
-        "diagnosis": context.get("rctmd_diagnosis", {}),
-        "risk": context.get("risk_analysis", {}),
-        "recommendation": context.get("decisions", {}),
-        "phase": "investigation",
-        "questions": []
-    }
-    save_investigation(company['id'], inv)
+    save_investigation(company['id'], _new_investigation(context))
+    invalidate_company_context(company['id'])
 
     return redirect(url_for('investigate'))
 
@@ -404,246 +441,160 @@ def api_business_context():
 #  AI INVESTIGATION WORKSPACE
 # ─────────────────────────────────────────────
 
+def _new_investigation(context):
+    return {
+        "behavioral_signals": context.get("behavioral_signals", {}),
+        "answers": [],
+        "phase": "investigation",
+        "questions": [],
+    }
+
+
+def _finish_investigation(company_id, investigation, context):
+    """Close the interview: freeze the diagnosis (now including the answers) as a history version."""
+    results = _canonical_diagnosis(company_id)
+    investigation['phase'] = 'root_cause'
+    investigation['diagnosis'] = results
+    investigation['risk'] = context.get('risk_analysis', {})
+    investigation['recommendation'] = context.get('decisions', {})
+    latest = get_diagnoses(company_id)[:1]
+    if not latest or normalize_diagnosis(json.loads(latest[0]['results_json']) if isinstance(latest[0]['results_json'], str) else latest[0]['results_json']) != results:
+        save_diagnosis(company_id, results)
+
+
 @app.route('/investigate', methods=['GET'])
 def investigate():
     company = get_current_company()
     if not company:
         return redirect(url_for('workspace'))
-        
+
     parsed_file = get_current_company_data(company['id']) or {}
     context = get_canonical_business_context(company['id'])
-    
-    # Initialize investigation state if missing
-    investigation = get_investigation(company['id'])
-    if not investigation:
-        investigation = {
-            "behavioral_signals": context.get("behavioral_signals", {}),
-            "answers": [],
-            "hypotheses": context.get("root_causes", []),
-            "diagnosis": context.get("rctmd_diagnosis", {}),
-            "risk": context.get("risk_analysis", {}),
-            "recommendation": context.get("decisions", {}),
-            "phase": "investigation",
-            "questions": []
-        }
-    
-    # Generate initial question if none exists and we are in investigation phase
-    if not investigation.get('questions') and investigation.get('phase') == 'investigation':
-        kb = get_current_company_kb(company, parsed_file)
-        followup_data = generate_dynamic_followup(kb, [], investigation.get('behavioral_signals'))
-        
-        if followup_data.get('confidence_score', 0) >= 90 or not followup_data.get('next_question'):
-            investigation['phase'] = 'root_cause'
-            results = _canonical_diagnosis(company['id'])
-            investigation['diagnosis'] = results
-            save_diagnosis(company['id'], results)
-            investigation['risk'] = context.get("risk_analysis") or analyze_risks(kb, investigation.get('behavioral_signals'))
+    investigation = get_investigation(company['id']) or _new_investigation(context)
+
+    if investigation.get('phase') == 'investigation' and not investigation.get('questions'):
+        step = generate_dynamic_followup(past_qa=investigation.get('answers', []), context=context)
+        if step.get('next_question'):
+            investigation['questions'] = [step]
         else:
-            investigation['questions'] = [followup_data]
-            
+            _finish_investigation(company['id'], investigation, context)
         save_investigation(company['id'], investigation)
 
-    # Keep the investigation view in step with the rest of the product
-    # (also repairs records saved before scoring was unified).
-    if investigation.get('phase') == 'root_cause':
-        investigation['diagnosis'] = _canonical_diagnosis(company['id'])
+    # Always show the live diagnosis so this page matches every other page.
+    investigation['diagnosis'] = _canonical_diagnosis(company['id'])
 
-    return render_template('investigate.html', investigation=investigation, parsed_file=parsed_file, kb_dict={'business_profile': company}, current_stage='investigate')
+    return render_template('investigate.html', investigation=investigation, parsed_file=parsed_file,
+                           context=context, current_stage='investigate')
+
 
 @app.route('/api/investigate/answer', methods=['POST'])
 def api_investigate_answer():
-    answer_text = request.json.get('answer')
-    
+    data = request.get_json(silent=True) or {}
+    answer_text = str(data.get('answer', '')).strip()[:1000]
+    if not answer_text:
+        return {"error": "An answer is required."}, 400
+
     company = get_current_company()
     if not company:
         return {"error": "Company context missing"}, 400
-        
-    parsed_file = get_current_company_data(company['id'])
-    kb = get_current_company_kb(company, parsed_file)
-    investigation = get_investigation(company['id'])
-    
-    if not kb or not investigation:
-        return {"error": "Investigation missing"}, 400
-    
-    # Record answer
-    last_q = "Founder Input"
-    if investigation.get('questions') and len(investigation['questions']) > 0:
-        last_q = investigation['questions'][-1].get('next_question', {}).get('question', 'Founder Input')
-    investigation.setdefault('answers', []).append({"q": last_q, "a": answer_text})
-    
-    # Evaluate next step
-    followup_data = generate_dynamic_followup(kb, investigation['answers'], investigation.get('behavioral_signals'))
-    
-    if followup_data.get('confidence_score', 0) >= 90 or not followup_data.get('next_question'):
-        investigation['phase'] = 'root_cause'
-        
-        results = _canonical_diagnosis(company['id'])
-        investigation['diagnosis'] = results
-        save_diagnosis(company['id'], results)
-        
-        investigation['risk'] = analyze_risks(kb, investigation.get('behavioral_signals'))
-    else:
-        investigation['questions'].append(followup_data)
-        
+
+    context = get_canonical_business_context(company['id'])
+    investigation = get_investigation(company['id']) or _new_investigation(context)
+    if investigation.get('phase') != 'investigation':
+        return {"error": "This investigation is already complete.", "phase": investigation.get('phase')}, 409
+
+    pending = (investigation.get('questions') or [{}])[-1].get('next_question') or {}
+    investigation.setdefault('answers', []).append({
+        "q": pending.get('question', 'Founder input'),
+        "a": answer_text,
+        "qid": pending.get('qid'),
+        "dimension": pending.get('dimension'),
+    })
     save_investigation(company['id'], investigation)
-    
-    return investigation
+
+    # The answer changes the diagnosis, so rebuild the context before choosing what to ask next.
+    invalidate_company_context(company['id'])
+    context = get_canonical_business_context(company['id'], force_refresh=True)
+
+    step = generate_dynamic_followup(past_qa=investigation['answers'], context=context)
+    if step.get('next_question'):
+        investigation.setdefault('questions', []).append(step)
+    else:
+        _finish_investigation(company['id'], investigation, context)
+    save_investigation(company['id'], investigation)
+
+    return {
+        "success": True,
+        "phase": investigation['phase'],
+        "answers": len(investigation['answers']),
+        "next_question": step.get('next_question'),
+        "top_area": context.get('rctmd_diagnosis', {}).get('top_area'),
+    }
+
+
+@app.route('/api/investigate/restart', methods=['POST'])
+def api_investigate_restart():
+    """Start the founder interview again (answers are discarded; history versions are kept)."""
+    company = get_current_company()
+    if not company:
+        return {"error": "Company context missing"}, 400
+    context = get_canonical_business_context(company['id'])
+    save_investigation(company['id'], _new_investigation(context))
+    invalidate_company_context(company['id'])
+    return {"success": True}
+
 
 @app.route('/api/investigate/simulate', methods=['POST'])
 def api_investigate_simulate():
-    scenario_id = request.json.get('scenario')
-    value_pct = request.json.get('value', 10)
-    
+    data = request.get_json(silent=True) or {}
+    scenario_id = data.get('scenario')
+    if scenario_id not in SCENARIOS:
+        return {"error": f"Unknown scenario: {scenario_id}"}, 400
+
     company = get_current_company()
     if not company:
         return {"error": "Company context missing"}, 400
-        
-    parsed_file = get_current_company_data(company['id']) or {}
-    investigation = get_investigation(company['id']) or {}
-    
-    results = investigation.get('diagnosis', {})
-    
-    sim_result = simulate_scenario(scenario_id, parsed_file, results, company)
-    return sim_result
 
-# ─────────────────────────────────────────────
-#  DYNAMIC FOLLOW-UP QUESTIONS
-# ─────────────────────────────────────────────
+    parsed_file = get_current_company_data(company['id']) or {}
+    return simulate_scenario(scenario_id, business_data=company,
+                             results=_canonical_diagnosis(company['id']), parsed_file=parsed_file)
+
 
 @app.route('/followup', methods=['GET', 'POST'])
 def followup():
-    company = get_current_company()
-    if not company: return redirect(url_for('workspace'))
-    parsed_file = get_current_company_data(company['id'])
-    kb = get_current_company_kb(company, parsed_file)
-    
-    inv = get_investigation(company['id'])
-    if not inv: inv = {"answers": []}
-    
-    if request.method == 'POST':
-        action = request.form.get('action')
-        if action == 'generate_report':
-            return _run_analysis()
-            
-        q = request.form.get('question')
-        a = request.form.get('answer_text')
-        if q and a:
-            inv.setdefault('answers', []).append({"q": q, "a": a})
-            save_investigation(company['id'], inv)
-            
-    # Generate next question via Gemini
-    followup_data = generate_dynamic_followup(kb, inv.get('answers', []))
-    
-    if followup_data.get('confidence_score', 0) >= 90 or not followup_data.get('next_question'):
-        return _run_analysis()
-        
-    # Build dashboard_data expected by the template
-    nq = followup_data.get('next_question', {})
-    next_question = {
-        'id': 'q' + str(len(inv.get('answers', [])) + 1),
-        'text': nq.get('question', ''),
-        'why': nq.get('why', ''),
-        'type': 'select' if nq.get('options') else 'text',
-        'options': nq.get('options', []),
-        'target_category': 'Investigation',
-        'target_metric': 'Root Cause Analysis',
-        'expected_confidence_gain': '+15%'
-    } if nq else None
-
-    dashboard_data = {
-        'decision_confidence': followup_data.get('confidence_score', 0),
-        'evidence_count': len(inv.get('answers', [])) * 2 + 3,
-        'questions_asked': len(inv.get('answers', [])),
-        'investigation_focus': 'Analyzing primary bottlenecks',
-        'investigation_reason': 'Tracing anomalies in KPIs',
-        'next_question': next_question,
-        'industry': company.get('industry', ''),
-        'domain_status': {},
-        'active_hypotheses': [],
-        'root_cause_chain': [],
-        'opportunities': [],
-        'evidence_items': [],
-        'contradictions': [],
-        'behavioral_insights': [],
-        'feed': [],
-        'hypothesis_count': 0
-    }
-        
-    return render_template('followup.html', dashboard_data=dashboard_data, results=inv.get('diagnosis'))
-
-def _run_analysis():
-    company = get_current_company()
-    if not company: return redirect(url_for('workspace'))
-    parsed_file = get_current_company_data(company['id'])
-    kb = get_current_company_kb(company, parsed_file)
-    
-    inv = get_investigation(company['id'])
-
-    results = _canonical_diagnosis(company['id'])
-    save_diagnosis(company['id'], results)
-    
-    if inv:
-        inv['diagnosis'] = results
-        inv['phase'] = 'root_cause'
-        if not inv.get('risk'):
-            inv['risk'] = analyze_risks(kb, inv.get('behavioral_signals'))
-        save_investigation(company['id'], inv)
-    
-    return redirect(url_for('diagnosis'))
-
+    """Legacy URL: the founder interview now lives on the investigation page."""
+    return redirect(url_for('investigate'))
 
 
 @app.route('/diagnosis/load/<version_id>')
 def load_version(version_id):
-    """Load a specific diagnosis version from SQLite into active investigation."""
-    company = get_current_company()
-    if not company:
-        return redirect(url_for('workspace'))
-        
-    diagnoses = get_diagnoses(company['id'])
-    for d in diagnoses:
-        if str(d['id']) == str(version_id):
-            res = d['results_json']
-            if isinstance(res, str):
-                try: res = json.loads(res)
-                except Exception: pass
-            norm_res = normalize_diagnosis(res)
-            
-            inv = get_investigation(company['id']) or {}
-            inv['diagnosis'] = norm_res
-            save_investigation(company['id'], inv)
-            flash(f"Loaded diagnosis version {version_id}", "info")
-            break
-            
-    return redirect(url_for('diagnosis'))
+    """Old links: versions are read-only snapshots, so send people to the comparison view."""
+    return redirect(url_for('compare_diagnoses', v2=version_id))
 
 
 @app.route('/compare')
 def compare_diagnoses():
-    """Route to view side-by-side comparisons."""
+    """Side-by-side comparison of two saved diagnosis versions (defaults to the latest two)."""
     company = get_current_company()
     if not company:
         return redirect(url_for('workspace'))
-        
-    diagnoses = get_diagnoses(company['id'])
-    if len(diagnoses) < 2:
-        flash("You need at least two diagnoses to compare.", "warning")
+
+    snapshots = _load_snapshots(company['id'])
+    if len(snapshots) < 2:
+        flash('Run at least two investigations to compare versions.', 'warning')
         return redirect(url_for('history'))
-        
-    # By default compare the last two
-    v2 = diagnoses[0]
-    v1 = diagnoses[1]
-    
-    v1_id = request.args.get('v1')
-    v2_id = request.args.get('v2')
-    
-    if v1_id and v2_id:
-        v1 = next((d for d in diagnoses if d['id'] == v1_id), v1)
-        v2 = next((d for d in diagnoses if d['id'] == v2_id), v2)
-        
-    return render_template('compare.html', v1=v1, v2=v2, all_diagnoses=diagnoses)
 
+    by_id = {sn['id']: sn for sn in snapshots}
+    v2 = by_id.get(request.args.get('v2')) or snapshots[-1]
+    v1 = by_id.get(request.args.get('v1'))
+    if v1 is None or v1['id'] == v2['id']:
+        earlier = [sn for sn in snapshots if sn['number'] < v2['number']]
+        v1 = earlier[-1] if earlier else next(sn for sn in snapshots if sn['id'] != v2['id'])
+    # Always show the older version on the left.
+    if v1['number'] > v2['number']:
+        v1, v2 = v2, v1
 
+    return render_template('compare.html', v1=v1, v2=v2, snapshots=snapshots, current_stage='history')
 
 
 # ─────────────────────────────────────────────
@@ -858,7 +809,7 @@ def simulate():
     if request.method == 'POST':
         scenario_key = request.form.get('scenario_key', '')
         if scenario_key and scenario_key in SCENARIOS:
-            sim_result = simulate_scenario(scenario_key, parsed_file, results, company)
+            sim_result = simulate_scenario(scenario_key, business_data=company, results=results, parsed_file=parsed_file)
     elif context.get('simulations'):
         # Pre-select first simulation as baseline
         scenario_key = list(context['simulations'].keys())[0] if context['simulations'] else None
@@ -971,32 +922,43 @@ def demo():
         # Save demo parsed file
         save_company_data(company_id, parsed_file.get('filename', 'verma_auto_financials_2024.xlsx'), '', parsed_file)
         
-        # Run analysis on the demo data
+        # Intake answers the scoring reads (same fields the intake form saves).
+        update_company(company_id, {
+            "products_services": "Precision auto components (CNC machined parts) for Tier-1 OEMs",
+            "ideal_customer": "Tier-1 automotive OEMs and assemblers",
+            "revenue_status": form_data.get('revenue_status', 'Declining'),
+            "biggest_problem": form_data.get('biggest_challenge', ''),
+            "recent_change": form_data.get('market_change', ''),
+            "decision_needed": form_data.get('decision_block', ''),
+            "success_outcome": "Stabilise revenue and restore margin above 18%",
+        })
+
+        # The three founder answers that complete the demo interview.
+        demo_answers = [
+            ("Are existing customers ordering less frequently or cancelling?", "customer_concentration", "q_churn_rate", "Market"),
+            ("Is your business generating positive cash flow right now?", "cash_position", "q_cashflow", "Cost"),
+            ("What is the one decision you have been avoiding making?", "founder_decision", "q_decision_paralysis", "Decision"),
+        ]
+        answers = [{"q": q, "a": followup_data[key], "qid": qid, "dimension": dim}
+                   for q, key, qid, dim in demo_answers if key in followup_data]
+
         try:
-            kb = CompanyKnowledgeBase(form_data, parsed_file.get('summary', {}))
             signals = extract_behavioral_signals(parsed_file)
-            
-            invalidate_company_context(company_id)
-            results = _canonical_diagnosis(company_id, force_refresh=True)
-            session['results'] = results
-            
-            risk_result = analyze_risks(kb, signals)
-            
             investigation = {
                 "behavioral_signals": signals,
-                "answers": [{"q": k.replace('_', ' ').capitalize(), "a": v} for k, v in followup_data.items()],
-                "hypotheses": [],
-                "diagnosis": results,
-                "risk": risk_result,
-                "recommendation": {},
-                "phase": "root_cause",
-                "questions": []
+                "answers": answers,
+                "phase": "investigation",
+                "questions": [],
             }
             save_investigation(company_id, investigation)
-            save_diagnosis(company_id, results)
-            
-            flash('Demo workspace loaded — Verma Auto Parts Pvt. Ltd. (₹8 Cr Manufacturing)', 'info')
+            invalidate_company_context(company_id)
+            context = get_canonical_business_context(company_id, force_refresh=True)
+            _finish_investigation(company_id, investigation, context)
+            save_investigation(company_id, investigation)
+            session['results'] = investigation['diagnosis']
+            flash('Demo workspace loaded: Verma Auto Parts Pvt. Ltd. (₹8 Cr manufacturer)', 'info')
         except Exception as e:
+            app.logger.exception("Demo analysis failed")
             flash(f'Demo analysis error: {e}', 'error')
 
     return redirect(url_for('dashboard'))
@@ -1008,30 +970,12 @@ def demo():
 
 @app.route('/history')
 def history():
-    """
-    Show diagnosis history supporting unlimited versions.
-    """
+    """Every saved diagnosis version for the company, newest first."""
     company = get_current_company()
-    if not company: return redirect(url_for('workspace'))
-    
-    diagnoses = get_diagnoses(company['id'])
-    
-    history_list = []
-    for d in diagnoses:
-        res = d['results_json']
-        if isinstance(res, str): res = json.loads(res)
-        
-        history_list.append({
-            'id': d['id'],
-            'date': d['created_at'],
-            'company': company.get('company_name', 'Unknown'),
-            'top_area': res.get('top_area', 'Unknown'),
-            'confidence': res.get('confidence', {}).get('score', 0) if isinstance(res.get('confidence'), dict) else res.get('confidence', 0),
-            'score': res.get('scores', {}).get(res.get('top_area', ''), {}).get('priority_score', 0),
-            'is_current': False,
-        })
-
-    return render_template('history.html', history=history_list, company=company)
+    if not company:
+        return redirect(url_for('workspace'))
+    snapshots = list(reversed(_load_snapshots(company['id'])))
+    return render_template('history.html', history=snapshots, company=company, current_stage='history')
 
 
 # ─────────────────────────────────────────────
@@ -1040,89 +984,112 @@ def history():
 
 @app.route('/export/markdown')
 def export_markdown():
-    """Generate and download a Markdown report."""
+    """Download the full decision report as Markdown."""
     from flask import Response
 
     company = get_current_company()
-    if not company: return redirect(url_for('workspace'))
-    
+    if not company:
+        return redirect(url_for('workspace'))
+
+    context = get_canonical_business_context(company['id'])
     results = _canonical_diagnosis(company['id'])
     if not results or not results.get('scores'):
         flash('Run a diagnosis before exporting a report.', 'warning')
         return redirect(url_for('dashboard'))
 
-    now = datetime.now().strftime('%d %B %Y %H:%M')
-    company_name = company.get('company_name', 'Unknown Company')
-    top = results.get('top_area', 'Unknown')
-    conf_raw = results.get('confidence', 0)
-    conf = conf_raw.get('score', 0) if isinstance(conf_raw, dict) else (conf_raw or 0)
+    name = company.get('company_name') or 'Company'
+    conf = results.get('confidence', 0)
+    conf = conf.get('score', 0) if isinstance(conf, dict) else conf
+    decision = context.get('decisions') or {}
+    plan = results.get('action_plan') or {}
+    risks = (context.get('risk_analysis') or {}).get('risks') or []
 
-    lines = [
-        f'# Business Diagnosis Report — {company_name}',
-        f'',
-        f'**Generated:** {now}',
-        f'**Platform:** Decisio',
-        f'**Confidence Score:** {conf}/100',
-        f'**Primary Bottleneck:** {top}',
-        f'',
-        f'---',
-        f'',
-        f'## Executive Summary',
-        f'',
-        str(results.get('executive_summary', 'No summary available.')),
-        f'',
-        f'---',
-        f'',
-        f'## RCTMD Diagnosis',
-        f'',
+    L = [
+        f'# Decision report: {name}', '',
+        f"*Generated {datetime.now().strftime('%d %B %Y, %H:%M')} by Decisio*", '',
+        f"**Primary bottleneck:** {results.get('top_area')}  ",
+        f'**Confidence:** {conf}%', '',
+        '## Executive summary', '', results.get('executive_summary') or '', '',
+        '## RCTMD diagnosis', '',
+        '| Area | PRICE score | Finding |', '|---|---|---|',
     ]
+    for area, sc in (results.get('ranked') or []):
+        L.append(f"| {area} | {sc.get('priority_score', 0)}/20 | {str(sc.get('diagnosis', '')).replace('|', '/')} |")
+    L += ['', '### Evidence', '']
+    for area, sc in (results.get('ranked') or [])[:3]:
+        L.append(f'**{area}**')
+        L += [f'- {e}' for e in sc.get('evidence', [])]
+        L.append('')
 
-    for area, score in (results.get('scores') or {}).items():
-        ps = score.get('priority_score', 0)
-        diag = score.get('diagnosis', 'No diagnosis available.')
-        lines += [
-            f'### {area} (Score: {ps}/20)',
-            f'',
-            f'{diag}',
-            f'',
-        ]
+    if risks:
+        L += ['## Risks', '']
+        for r in risks:
+            L.append(f"- **{r.get('category')}** (severity {r.get('severity')}/10): {r.get('impact')} *Mitigation:* {r.get('mitigation')}")
+        L.append('')
 
-    lines += [
-        f'---',
-        f'',
-        f'## PRICE Priority Ranking',
-        f'',
-        f'| Rank | Area | Score | Severity |',
-        f'|------|------|-------|----------|',
-    ]
+    if decision.get('title'):
+        L += ['## Recommended decision', '', f"**{decision['title']}**", '', decision.get('why', ''), '',
+              f"- **Expected impact:** {decision.get('expected_impact', '')}",
+              f"- **Main risk:** {decision.get('main_risk', '')}",
+              f"- **If you do nothing:** {decision.get('do_nothing', '')}",
+              f"- **If you act:** {decision.get('do_act', '')}", '']
 
-    for i, (area, score) in enumerate((results.get('ranked') or []), 1):
-        ps  = score.get('priority_score', 0)
-        sev = 'Critical' if ps >= 16 else 'High' if ps >= 12 else 'Medium' if ps >= 8 else 'Low'
-        lines.append(f'| #{i} | {area} | {ps}/20 | {sev} |')
+    def section(title, items, when_key):
+        if not items:
+            return
+        L.extend([f'### {title}', ''])
+        for n, it in enumerate(items, 1):
+            when = it.get(when_key) or ''
+            L.append(f"{n}. **{it.get('action')}**" + (f' ({when})' if when else ''))
+            if it.get('reason'):
+                L.append(f"   - Why: {it['reason']}")
+            if it.get('expected_outcome'):
+                L.append(f"   - Outcome: {it['expected_outcome']}")
+        L.append('')
 
-    lines += [
-        f'',
-        f'---',
-        f'',
-        f'## Monday Action Plan',
-        f'',
-    ]
+    L += ['## Action plan', '']
+    section('Monday', plan.get('monday_plan'), 'time')
+    section('Next two weeks', plan.get('weekly_plan'), 'week')
+    section('This quarter', plan.get('quarterly_plan'), 'quarter')
+    if results.get('what_not_todo'):
+        L += ['### What not to do', ''] + [f'- {w}' for w in results['what_not_todo']] + ['']
 
-    for i, action in enumerate((results.get('monday_plan') or []), 1):
-        task  = action.get('task', '')
-        time  = action.get('time', '')
-        owner = action.get('owner', '')
-        lines.append(f'{i}. **{task}** — {time} ({owner})')
+    slug = re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_') or 'company'
+    return Response('\n'.join(L), mimetype='text/markdown',
+                    headers={'Content-Disposition': f'attachment; filename="decisio_{slug}.md"'})
 
-    md_content = '\n'.join(lines)
 
-    filename = f"decisio_{company_name.lower().replace(' ', '_')}.md"
-    return Response(
-        md_content,
-        mimetype='text/markdown',
-        headers={'Content-Disposition': f'attachment; filename="{filename}"'}
-    )
+# ─────────────────────────────────────────────
+#  ERROR PAGES
+# ─────────────────────────────────────────────
+
+def _wants_json():
+    return request.path.startswith('/api/')
+
+
+@app.errorhandler(404)
+def not_found(_):
+    if _wants_json():
+        return {"error": "Not found"}, 404
+    return render_template('error.html', code=404, title="Page not found",
+                           message="That page doesn't exist. It may have moved, or the link is wrong."), 404
+
+
+@app.errorhandler(413)
+def too_large(_):
+    limit_mb = app.config['MAX_CONTENT_LENGTH'] // (1024 * 1024)
+    if _wants_json():
+        return {"error": f"File too large (limit {limit_mb} MB)"}, 413
+    flash(f'That file is too large. The limit is {limit_mb} MB.', 'error')
+    return redirect(url_for('intake'))
+
+
+@app.errorhandler(500)
+def server_error(_):
+    if _wants_json():
+        return {"error": "Something went wrong on our side."}, 500
+    return render_template('error.html', code=500, title="Something went wrong",
+                           message="We hit an unexpected problem. Your data is safe. Try again, or go back to the dashboard."), 500
 
 
 # ─────────────────────────────────────────────

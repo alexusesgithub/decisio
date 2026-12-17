@@ -5,85 +5,67 @@
 {% include 'components/company_header.html' %}
 {% include 'components/decision_journey.html' %}
 
-<div class="mb-4 d-flex justify-content-between align-items-center">
+<div class="mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
     <div>
-        <h1 class="text-h2 mb-1">Decision & Diagnosis History</h1>
-        <p class="text-secondary">Historical investigations and strategic decisions saved for <strong>{{ company.company_name }}</strong>.</p>
+        <h1 class="text-h2 mb-1">Decision history</h1>
+        <p class="text-secondary m-0">Each time an investigation finishes, Decisio saves a version so you can see how <strong>{{ company.company_name }}</strong> is changing.</p>
     </div>
     <div class="d-flex gap-2">
-        <a href="{{ url_for('investigate') }}" class="btn btn-primary">
-            <i class="bi bi-search me-1"></i> New Investigation
-        </a>
+        {% if history | length >= 2 %}
+        <a href="{{ url_for('compare_diagnoses') }}" class="btn btn-outline"><i class="bi bi-columns-gap"></i> Compare latest two</a>
+        {% endif %}
+        <a href="{{ url_for('investigate') }}" class="btn btn-primary"><i class="bi bi-search"></i> Investigate</a>
     </div>
 </div>
 
 {% if history %}
-
-<!-- STATS CARDS -->
+{% set latest = history[0] %}
 <div class="grid grid-3 gap-4 mb-4">
-    <div class="card p-4 border-0 shadow-sm bg-white">
-        <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Total Investigations</div>
-        <div class="text-h2 color-heading m-0" style="font-size: 2rem;">{{ history | length }}</div>
-        <div class="text-caption text-secondary mt-1">Saved in company database</div>
+    <div class="card p-4 shadow-sm">
+        <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight:700;">Versions saved</div>
+        <div class="text-h2 m-0">{{ history | length }}</div>
+        <div class="text-caption text-secondary mt-1">Latest: {{ latest.date | nice_date }}</div>
     </div>
-    <div class="card p-4 border-0 shadow-sm bg-white">
-        <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight: 700;">Latest Confidence</div>
-        <div class="text-h2 color-success m-0" style="font-size: 2rem;">{{ history[0].confidence }}%</div>
-        <div class="text-caption text-secondary mt-1">{{ history[0].date }}</div>
+    <div class="card p-4 shadow-sm">
+        <div class="text-tiny text-uppercase text-secondary mb-1" style="font-weight:700;">Latest confidence</div>
+        <div class="text-h2 m-0 {% if latest.confidence >= 75 %}text-success{% else %}text-warning{% endif %}">{{ latest.confidence }}%</div>
+        <div class="text-caption text-secondary mt-1">How well the evidence supports it</div>
     </div>
-    <div class="card p-4 border-0 shadow-sm bg-white" style="border-left: 4px solid var(--color-danger) !important;">
-        <div class="text-tiny text-uppercase text-danger mb-1" style="font-weight: 700;">Primary Bottleneck</div>
-        <div class="text-h2 color-heading m-0" style="font-size: 1.8rem;">{{ history[0].top_area }}</div>
-        <div class="text-caption text-secondary mt-1">PRICE Score: {{ history[0].score }}/20</div>
+    <div class="card p-4 shadow-sm" style="border-left:4px solid var(--color-danger) !important;">
+        <div class="text-tiny text-uppercase text-danger mb-1" style="font-weight:700;">Primary bottleneck</div>
+        <div class="text-h2 m-0">{{ latest.top_area }}</div>
+        <div class="text-caption text-secondary mt-1">PRICE score {{ latest.score }}/20</div>
     </div>
 </div>
 
-<!-- HISTORY TABLE -->
-<div class="card p-0 overflow-hidden border-0 shadow-sm mb-5">
-    <div class="px-4 py-3 border-bottom bg-light d-flex justify-content-between align-items-center">
-        <h3 class="text-h4 color-heading m-0" style="font-size: 1rem;">Stored Company Investigations</h3>
-        <span class="badge badge-neutral">{{ history | length }} records</span>
-    </div>
-    
+<div class="card p-0 overflow-hidden shadow-sm mb-5">
     <div class="table-responsive">
-        <table class="table w-100 m-0" style="border-collapse: collapse;">
-            <thead style="background: var(--color-surface); border-bottom: 1px solid var(--border-color);">
+        <table class="table">
+            <thead>
                 <tr>
-                    <th class="p-3 text-tiny text-secondary text-uppercase" style="font-weight: 600;">Date</th>
-                    <th class="p-3 text-tiny text-secondary text-uppercase" style="font-weight: 600;">Company</th>
-                    <th class="p-3 text-tiny text-secondary text-uppercase" style="font-weight: 600;">Primary Bottleneck</th>
-                    <th class="p-3 text-tiny text-secondary text-uppercase text-center" style="font-weight: 600;">PRICE Score</th>
-                    <th class="p-3 text-tiny text-secondary text-uppercase text-center" style="font-weight: 600;">Confidence</th>
-                    <th class="p-3 text-tiny text-secondary text-uppercase text-right" style="font-weight: 600;">Action</th>
+                    <th>Version</th>
+                    <th>Saved</th>
+                    <th>Primary bottleneck</th>
+                    <th class="text-center">PRICE</th>
+                    <th class="text-center">Confidence</th>
+                    <th class="text-right"></th>
                 </tr>
             </thead>
             <tbody>
                 {% for item in history %}
-                <tr class="border-bottom">
-                    <td class="p-3 color-heading font-weight-bold">{{ item.date }}</td>
-                    <td class="p-3 text-secondary">{{ item.company }}</td>
-                    <td class="p-3">
-                        <span class="badge {% if item.top_area == 'Revenue' %}badge-danger{% elif item.top_area in ['Cost', 'Market'] %}badge-warning{% else %}badge-primary{% endif %}">
-                            {{ item.top_area }}
-                        </span>
+                <tr>
+                    <td><strong>v{{ item.number }}</strong>{% if loop.first %} <span class="badge badge-primary ms-1">Latest</span>{% endif %}</td>
+                    <td>{{ item.date | nice_date }}</td>
+                    <td>
+                        <span class="badge {% if item.top_area == 'Revenue' %}badge-danger{% elif item.top_area in ['Cost', 'Market'] %}badge-warning{% else %}badge-primary{% endif %}">{{ item.top_area }}</span>
+                        {% if item.changed_bottleneck %}<span class="text-tiny text-warning ms-1" title="The top bottleneck is different from the previous version"><i class="bi bi-arrow-left-right"></i> changed</span>{% endif %}
                     </td>
-                    <td class="p-3 text-center">
-                        <span class="badge badge-neutral font-weight-bold">{{ item.score }}/20</span>
-                    </td>
-                    <td class="p-3 text-center">
-                        <span class="text-sm font-weight-bold {% if item.confidence >= 75 %}text-success{% else %}text-warning{% endif %}">
-                            {{ item.confidence }}%
-                        </span>
-                    </td>
-                    <td class="p-3 text-right">
-                        <div class="d-flex justify-content-end gap-2">
-                            <a href="{{ url_for('load_version', version_id=item.id) }}" class="btn btn-sm btn-outline-secondary">
-                                <i class="bi bi-folder2-open me-1"></i> Open Analysis
-                            </a>
-                            <a href="{{ url_for('report') }}" class="btn btn-sm btn-primary">
-                                <i class="bi bi-file-earmark-text me-1"></i> View Report
-                            </a>
-                        </div>
+                    <td class="text-center">{{ item.score }}/20</td>
+                    <td class="text-center {% if item.confidence >= 75 %}text-success{% else %}text-warning{% endif %}" style="font-weight:600;">{{ item.confidence }}%</td>
+                    <td class="text-right">
+                        {% if item.prev_id %}
+                        <a href="{{ url_for('compare_diagnoses', v1=item.prev_id, v2=item.id) }}" class="btn btn-sm btn-outline-secondary">Compare with previous</a>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}
@@ -91,25 +73,12 @@
         </table>
     </div>
 </div>
-
 {% else %}
-
-<!-- EMPTY STATE -->
-<div class="card text-center p-5 border-0 shadow-sm mb-5" style="background: rgba(37,99,235,0.02);">
-    <div style="font-size: 3.5rem; color: var(--color-primary); opacity: 0.5; margin-bottom: 16px;">
-        <i class="bi bi-clock-history"></i>
-    </div>
-    <h3 class="text-h3 color-heading mb-2">No Previous Investigations</h3>
-    <p class="text-body text-secondary mx-auto mb-4" style="max-width: 480px; line-height: 1.6;">
-        Every investigation you run is automatically recorded and versioned in SQLite. Start your first business diagnosis to build a decision track record.
-    </p>
-    <div>
-        <a href="{{ url_for('investigate') }}" class="btn btn-primary px-4 py-2">
-            <i class="bi bi-search me-1"></i> Start First Investigation
-        </a>
-    </div>
+<div class="card text-center p-5 shadow-sm mb-5">
+    <div style="font-size:3rem;color:var(--color-primary);opacity:.5;margin-bottom:12px;"><i class="bi bi-clock-history"></i></div>
+    <h3 class="text-h3 mb-2">No versions yet</h3>
+    <p class="text-secondary mx-auto mb-4" style="max-width:480px;">A version is saved when you finish an investigation. Complete one to start tracking how your diagnosis changes over time.</p>
+    <div><a href="{{ url_for('investigate') }}" class="btn btn-primary">Start investigating</a></div>
 </div>
-
 {% endif %}
-
 {% endblock %}

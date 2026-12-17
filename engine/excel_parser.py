@@ -247,7 +247,8 @@ def _categorize_column(header: str) -> str:
 
     # Check partial match
     for pattern, category in COLUMN_CATEGORY_MAP.items():
-        if pattern in clean or clean in pattern:
+        # Short headers like "a" or "id" are substrings of many keywords; don't let them match.
+        if (len(pattern) >= 3 and pattern in clean) or (len(clean) >= 4 and clean in pattern):
             return category
 
     return "other"

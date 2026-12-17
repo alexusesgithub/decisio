@@ -55,18 +55,23 @@ class ComprehensiveProductTestSuite(unittest.TestCase):
         self.assertEqual(r_create.status_code, 200)
 
     def test_03_investigation_and_question_answering(self):
-        """Test the 7-stage interactive investigation flow."""
+        """The founder interview: finished for the demo, restartable, and answers are recorded."""
+        self.client.get('/demo')
         r_inv = self.client.get('/investigate')
         self.assertEqual(r_inv.status_code, 200)
-        self.assertIn(b"Business Diagnosis", r_inv.data)
+        self.assertIn(b"Investigate your business", r_inv.data)
 
-        # Answer clarifying question via API
-        r_ans = self.client.post('/api/investigate/answer', 
-                                data=json.dumps({'answer': 'Churn is concentrated in our mid-market tier (35%)'}),
-                                content_type='application/json')
+        # The demo interview is already complete, so another answer is rejected.
+        done = self.client.post('/api/investigate/answer', json={'answer': 'Churn is concentrated in mid-market'})
+        self.assertEqual(done.status_code, 409)
+
+        # Restarting reopens it; the next answer is accepted.
+        self.assertEqual(self.client.post('/api/investigate/restart').status_code, 200)
+        r_ans = self.client.post('/api/investigate/answer', json={'answer': 'Churn is concentrated in mid-market'})
         self.assertEqual(r_ans.status_code, 200)
         data = json.loads(r_ans.data)
-        self.assertIn('answers', data)
+        self.assertEqual(data['answers'], 1)
+        self.assertEqual(data['phase'], 'investigation')
 
     def test_04_diagnosis_and_price_prioritization(self):
         """Test RCTMD diagnosis and PRICE priority ranking calculation."""
@@ -120,7 +125,7 @@ class ComprehensiveProductTestSuite(unittest.TestCase):
 
         r_hist = self.client.get('/history')
         self.assertEqual(r_hist.status_code, 200)
-        self.assertIn(b"Decision & Diagnosis History", r_hist.data)
+        self.assertIn(b"Decision history", r_hist.data)
 
         # Test markdown export
         r_md = self.client.get('/export/markdown')

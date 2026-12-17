@@ -255,25 +255,39 @@ def save_company(user_id: str, data: dict) -> dict:
     conn.close()
     return {"success": True, "company_id": company_id}
 
+_COMPANY_TEXT_FIELDS = (
+    "company_name", "industry", "revenue_range", "products_services", "ideal_customer",
+    "revenue_status", "biggest_problem", "recent_change", "decision_needed", "success_outcome",
+)
+_COMPANY_LIST_FIELDS = ("available_data", "customer_acquisition")
+
+
 def update_company(company_id: str, data: dict) -> dict:
-    """Updates existing company details (for intake completion)"""
+    """
+    Partially update a company: only the fields present in ``data`` change.
+
+    Blank strings for the company name or industry are ignored rather than
+    erasing what is already saved.
+    """
+    sets, values = [], []
+    for field in _COMPANY_TEXT_FIELDS:
+        if field in data and data[field] is not None:
+            if field in ("company_name", "industry") and not str(data[field]).strip():
+                continue
+            sets.append(f"{field} = ?")
+            values.append(data[field])
+    for field in _COMPANY_LIST_FIELDS:
+        if field in data and data[field] is not None:
+            sets.append(f"{field} = ?")
+            values.append(json.dumps(data[field]))
+    if not sets:
+        return {"success": True}
+
     conn = get_db()
-    c = conn.cursor()
-    c.execute("""
-        UPDATE companies SET
-        company_name = ?, industry = ?, revenue_range = ?, products_services = ?,
-        ideal_customer = ?, revenue_status = ?, biggest_problem = ?, available_data = ?,
-        customer_acquisition = ?, recent_change = ?, decision_needed = ?, success_outcome = ?,
-        updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-    """, (
-        data.get('company_name', ''), data.get('industry', ''), data.get('revenue_range', ''),
-        data.get('products_services', ''), data.get('ideal_customer', ''), data.get('revenue_status', ''),
-        data.get('biggest_problem', ''), json.dumps(data.get('available_data', [])),
-        json.dumps(data.get('customer_acquisition', [])), data.get('recent_change', ''),
-        data.get('decision_needed', ''), data.get('success_outcome', ''),
-        company_id
-    ))
+    conn.execute(
+        f"UPDATE companies SET {', '.join(sets)}, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        (*values, company_id),
+    )
     conn.commit()
     conn.close()
     return {"success": True}
@@ -321,7 +335,7 @@ def get_current_company_data(company_id: str) -> dict | None:
 def get_investigation(company_id: str) -> dict | None:
     conn = get_db()
     c = conn.cursor()
-    c.execute("SELECT id, state_json FROM investigations WHERE company_id = ? ORDER BY updated_at DESC LIMIT 1", (company_id,))
+    c.execute("SELECT id, state_json FROM investigations WHERE company_id = ? ORDER BY rowid DESC LIMIT 1", (company_id,))
     row = c.fetchone()
     conn.close()
     if row and row['state_json']:
@@ -331,19 +345,21 @@ def get_investigation(company_id: str) -> dict | None:
     return None
 
 def save_investigation(company_id: str, state: dict) -> dict:
+    """Store the company's investigation. Each company has exactly one; saving replaces it."""
     conn = get_db()
     c = conn.cursor()
-    inv_id = state.get('id')
-    
-    if inv_id:
-        c.execute("UPDATE investigations SET state_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", 
+    row = c.execute("SELECT id FROM investigations WHERE company_id = ? ORDER BY rowid DESC LIMIT 1",
+                    (company_id,)).fetchone()
+    inv_id = row['id'] if row else str(uuid.uuid4())
+    state['id'] = inv_id
+    if row:
+        c.execute("UPDATE investigations SET state_json = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                   (json.dumps(state), inv_id))
+        # Drop any stale duplicates left behind by older versions of the app.
+        c.execute("DELETE FROM investigations WHERE company_id = ? AND id != ?", (company_id, inv_id))
     else:
-        inv_id = str(uuid.uuid4())
-        state['id'] = inv_id
-        c.execute("INSERT INTO investigations (id, company_id, state_json) VALUES (?, ?, ?)", 
+        c.execute("INSERT INTO investigations (id, company_id, state_json) VALUES (?, ?, ?)",
                   (inv_id, company_id, json.dumps(state)))
-    
     conn.commit()
     conn.close()
     return {"success": True, "investigation_id": inv_id}

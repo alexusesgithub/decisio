@@ -1,150 +1,73 @@
 {% extends 'base.html' %}
-{% block title %}Compare Diagnoses{% endblock %}
+{% block title %}Compare versions - Decisio{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-column gap-5">
+{% set conf_delta = v2.confidence - v1.confidence %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
+    <div>
+        <h1 class="text-h2 mb-1">Compare versions</h1>
+        <p class="text-secondary m-0">What changed between two saved diagnoses.</p>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-3">
+        <a href="{{ url_for('history') }}" class="btn btn-outline"><i class="bi bi-arrow-left"></i> History</a>
+        <form method="GET" action="{{ url_for('compare_diagnoses') }}" class="d-flex align-items-center gap-2">
+            <select name="v1" class="form-control" aria-label="Earlier version" onchange="this.form.submit()" style="width:auto;padding:8px 12px;">
+                {% for sn in snapshots %}<option value="{{ sn.id }}" {% if sn.id == v1.id %}selected{% endif %}>v{{ sn.number }} · {{ sn.date | nice_date }} · {{ sn.top_area }}</option>{% endfor %}
+            </select>
+            <span style="font-weight:600;">vs</span>
+            <select name="v2" class="form-control" aria-label="Later version" onchange="this.form.submit()" style="width:auto;padding:8px 12px;">
+                {% for sn in snapshots %}<option value="{{ sn.id }}" {% if sn.id == v2.id %}selected{% endif %}>v{{ sn.number }} · {{ sn.date | nice_date }} · {{ sn.top_area }}</option>{% endfor %}
+            </select>
+        </form>
+    </div>
+</div>
 
-    <!-- Page Header -->
-    <div class="d-flex align-items-center justify-content-between mb-2 pb-4 border-bottom">
-        <div>
-            <h1 class="text-h2 mb-1">Compare Versions</h1>
-            <p class="text-caption text-secondary">Compare changes in business health, confidence, and bottlenecks.</p>
+<!-- Summary of the change -->
+<div class="card p-4 mb-4 shadow-sm">
+    <div class="text-tiny text-uppercase text-secondary mb-2" style="font-weight:700;letter-spacing:.08em;">Summary</div>
+    <p class="m-0 color-heading" style="font-size:1.05rem;line-height:1.6;">
+        {% if v1.top_area != v2.top_area %}
+            The primary bottleneck moved from <strong>{{ v1.top_area }}</strong> to <strong>{{ v2.top_area }}</strong>.
+        {% else %}
+            The primary bottleneck is still <strong>{{ v2.top_area }}</strong>.
+        {% endif %}
+        Confidence {% if conf_delta > 0 %}rose {{ conf_delta }} points{% elif conf_delta < 0 %}fell {{ -conf_delta }} points{% else %}did not change{% endif %}
+        ({{ v1.confidence }}% to {{ v2.confidence }}%).
+    </p>
+</div>
+
+<div class="grid grid-2 gap-4 mb-5">
+    {% for sn, other in [(v1, none), (v2, v1)] %}
+    <div class="card p-4 shadow-sm">
+        <div class="d-flex justify-content-between align-items-baseline mb-3 pb-3 border-bottom">
+            <h3 class="text-h3 m-0">Version {{ sn.number }}</h3>
+            <span class="text-caption text-secondary">{{ sn.date | nice_date }}</span>
         </div>
-        <div class="d-flex align-items-center gap-3">
-            <a href="{{ url_for('history') }}" class="btn btn-outline">
-                <i class="bi bi-arrow-left"></i> Back to History
-            </a>
-            <!-- Dropdowns to switch versions (decorative for now, or you can implement JS) -->
-            <form method="GET" action="{{ url_for('compare_diagnoses') }}" class="d-flex gap-2">
-                <select name="v1" class="form-control" style="width: 120px; padding: 8px;" onchange="this.form.submit()">
-                    {% for d in all_diagnoses %}
-                    <option value="{{ d.id }}" {% if v1 and d.id == v1.id %}selected{% endif %}>{{ d.id }}</option>
-                    {% endfor %}
-                </select>
-                <div class="d-flex align-items-center color-heading" style="font-weight: 600;">VS</div>
-                <select name="v2" class="form-control" style="width: 120px; padding: 8px;" onchange="this.form.submit()">
-                    {% for d in all_diagnoses %}
-                    <option value="{{ d.id }}" {% if v2 and d.id == v2.id %}selected{% endif %}>{{ d.id }}</option>
-                    {% endfor %}
-                </select>
-            </form>
+
+        <div class="d-flex flex-column gap-2 mb-4">
+            <div class="d-flex justify-content-between"><span class="text-caption text-secondary">Confidence</span><strong>{{ sn.confidence }}%</strong></div>
+            <div class="d-flex justify-content-between"><span class="text-caption text-secondary">Primary bottleneck</span><span class="badge badge-primary">{{ sn.top_area }}</span></div>
+        </div>
+
+        <div class="text-tiny text-uppercase text-secondary mb-2" style="font-weight:700;letter-spacing:.06em;">RCTMD priority scores</div>
+        <div class="d-flex flex-column gap-2">
+            {% for area, score in sn.results.scores.items() %}
+            {% set now = score.priority_score %}
+            {% set before = other.results.scores.get(area, {}).get('priority_score', now) if other else now %}
+            <div class="d-flex justify-content-between align-items-center p-2 rounded bg-light">
+                <span class="text-caption color-heading" style="font-weight:500;">{{ area }}</span>
+                <span class="d-flex align-items-center gap-3">
+                    <strong class="text-caption">{{ now }}/20</strong>
+                    {% if other %}
+                        {% if now > before %}<span class="text-danger text-tiny"><i class="bi bi-arrow-up"></i> +{{ now - before }}</span>
+                        {% elif now < before %}<span class="text-success text-tiny"><i class="bi bi-arrow-down"></i> -{{ before - now }}</span>
+                        {% else %}<span class="text-secondary text-tiny">no change</span>{% endif %}
+                    {% endif %}
+                </span>
+            </div>
+            {% endfor %}
         </div>
     </div>
-
-    {% if not v1 or not v2 %}
-    <div class="card p-5 text-center">
-        <h3 class="text-h3 color-heading mb-3">Insufficient Data</h3>
-        <p class="text-body text-secondary mx-auto">You need at least two diagnoses to run a comparison.</p>
-    </div>
-    {% else %}
-    
-    <!-- Comparison Grid -->
-    <div class="grid grid-2 gap-4">
-        
-        <!-- Column V1 -->
-        <div class="card p-4" style="background: var(--bg-main);">
-            <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
-                <h3 class="text-h3 color-heading mb-0">Version {{ v1.id }}</h3>
-                <span class="text-caption text-secondary">{{ v1.date }}</span>
-            </div>
-            
-            <!-- Summary Stats -->
-            <div class="d-flex flex-column gap-3 mb-4">
-                <div class="d-flex justify-content-between">
-                    <span class="text-caption text-secondary">Confidence</span>
-                    <span class="text-body color-heading" style="font-weight: 600;">{{ v1.results.get('confidence', {}).get('score', 0) if v1.results.get('confidence') is mapping else v1.results.get('confidence', 0) }}%</span>
-                </div>
-                <div class="d-flex justify-content-between">
-                    <span class="text-caption text-secondary">Primary Bottleneck</span>
-                    <span class="badge badge-primary">{{ v1.results.get('top_area', 'Unknown') }}</span>
-                </div>
-                <div class="d-flex justify-content-between">
-                    <span class="text-caption text-secondary">Revenue Status</span>
-                    <span class="text-body color-heading" style="font-weight: 600;">{{ v1.form_data.get('revenue_status', 'Unknown') }}</span>
-                </div>
-            </div>
-            
-            <h4 class="text-tiny text-uppercase text-secondary mb-3" style="font-weight: 700; letter-spacing: 0.05em;">Domain Scores (RCTMD)</h4>
-            <div class="d-flex flex-column gap-3">
-                {% for area, score in v1.results.get('scores', {}).items() %}
-                <div class="d-flex justify-content-between align-items-center p-2 rounded" style="background: var(--bg-card);">
-                    <span class="text-caption color-heading" style="font-weight: 500;">{{ area }}</span>
-                    <span class="text-caption color-danger" style="font-weight: 600;">{{ score.get('priority_score', 0) }}/20 Risk</span>
-                </div>
-                {% endfor %}
-            </div>
-            
-        </div>
-        
-        <!-- Column V2 -->
-        <div class="card p-4" style="background: var(--bg-main);">
-            <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
-                <h3 class="text-h3 color-heading mb-0">Version {{ v2.id }}</h3>
-                <span class="text-caption text-secondary">{{ v2.date }}</span>
-            </div>
-            
-            <!-- Summary Stats -->
-            <div class="d-flex flex-column gap-3 mb-4">
-                <div class="d-flex justify-content-between">
-                    <span class="text-caption text-secondary">Confidence</span>
-                    {% set conf1 = v1.results.get('confidence', {}).get('score', 0) if v1.results.get('confidence') is mapping else v1.results.get('confidence', 0) %}
-                    {% set conf2 = v2.results.get('confidence', {}).get('score', 0) if v2.results.get('confidence') is mapping else v2.results.get('confidence', 0) %}
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="text-body color-heading" style="font-weight: 600;">{{ conf2 }}%</span>
-                        {% if conf2 > conf1 %}
-                            <span class="badge badge-success"><i class="bi bi-arrow-up"></i> {{ conf2 - conf1 }}%</span>
-                        {% elif conf2 < conf1 %}
-                            <span class="badge badge-danger"><i class="bi bi-arrow-down"></i> {{ conf1 - conf2 }}%</span>
-                        {% else %}
-                            <span class="text-tiny text-secondary">No change</span>
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="d-flex justify-content-between">
-                    <span class="text-caption text-secondary">Primary Bottleneck</span>
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="badge badge-primary">{{ v2.results.get('top_area', 'Unknown') }}</span>
-                        {% if v2.results.get('top_area') != v1.results.get('top_area') %}
-                            <i class="bi bi-exclamation-circle text-warning" title="Bottleneck changed"></i>
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="d-flex justify-content-between">
-                    <span class="text-caption text-secondary">Revenue Status</span>
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="text-body color-heading" style="font-weight: 600;">{{ v2.form_data.get('revenue_status', 'Unknown') }}</span>
-                        {% if v2.form_data.get('revenue_status') != v1.form_data.get('revenue_status') %}
-                            <span class="badge badge-primary">Changed</span>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-            
-            <h4 class="text-tiny text-uppercase text-secondary mb-3" style="font-weight: 700; letter-spacing: 0.05em;">Domain Scores (RCTMD)</h4>
-            <div class="d-flex flex-column gap-3">
-                {% for area, score in v2.results.get('scores', {}).items() %}
-                {% set old_score = v1.results.get('scores', {}).get(area, {}).get('priority_score', 0) %}
-                {% set new_score = score.get('priority_score', 0) %}
-                <div class="d-flex justify-content-between align-items-center p-2 rounded" style="background: var(--bg-card);">
-                    <span class="text-caption color-heading" style="font-weight: 500;">{{ area }}</span>
-                    <div class="d-flex align-items-center gap-3">
-                        <span class="text-caption color-danger" style="font-weight: 600;">{{ new_score }}/20 Risk</span>
-                        {% if new_score > old_score %}
-                            <span class="text-danger text-tiny"><i class="bi bi-arrow-up"></i> +{{ new_score - old_score }}</span>
-                        {% elif new_score < old_score %}
-                            <span class="text-success text-tiny"><i class="bi bi-arrow-down"></i> -{{ old_score - new_score }}</span>
-                        {% else %}
-                            <span class="text-secondary text-tiny" style="opacity: 0.5;">—</span>
-                        {% endif %}
-                    </div>
-                </div>
-                {% endfor %}
-            </div>
-            
-        </div>
-        
-    </div>
-
-    {% endif %}
+    {% endfor %}
 </div>
 {% endblock %}

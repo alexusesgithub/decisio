@@ -16,7 +16,7 @@ Every number on screen comes from the uploaded data, and every recommendation sh
 | Step | What happens |
 | --- | --- |
 | **1. Upload** | Drop in a CSV or Excel export. Columns are auto-classified (revenue, costs, customers, …) and summarised per period. |
-| **2. Investigate** | Trends, anomalies and behavioural signals are extracted. When the data leaves gaps, Decisio asks targeted follow-up questions instead of guessing. |
+| **2. Investigate** | Trends, anomalies and behavioural signals are extracted. When the data leaves gaps, Decisio runs a short founder interview (three questions chosen from the weakest areas of your data), and the answers adjust the diagnosis scores and confidence. Every re-run is saved as a numbered version you can compare. |
 | **3. Diagnose (RCTMD)** | Five dimensions (**R**evenue, **C**ost, **T**eam, **M**arket, **D**ecision) are each scored with the evidence behind them. |
 | **4. Prioritise (PRICE)** | Each dimension is ranked by `Profit + Risk + Immediacy + Confidence − Effort` (max 20), so the highest-leverage fix comes first. |
 | **5. Stress-test** | A risk model ranks threats by severity × likelihood, and six what-if scenarios (cut costs, hire sales, reduce prices, …) are simulated against the company's real baselines. |
@@ -109,4 +109,4 @@ The suite runs against a throwaway database with LLM calls disabled, so it is fa
 
 ## Status and limitations
 
-Decisio started as a CodeZap hackathon project and is being developed into a full product. It currently runs as a **single-user workspace**: sign-in is bypassed, so it isn't ready for multi-tenant hosting yet. Founders' answers to the investigation questions are recorded and shown, but they don't yet change the scores, which come from uploaded data. Both are on the roadmap.
+Decisio started as a CodeZap hackathon project and is being developed into a full product. It currently runs as a **single-user workspace**: sign-in is bypassed, so it isn't ready for multi-tenant hosting yet. Multi-user sign-in is on the roadmap.

@@ -104,7 +104,7 @@ def test_investigation_and_diagnosis_agree(client):
 
     md = client.get("/export/markdown").get_data(as_text=True)
     top = ctx["rctmd_diagnosis"]["top_area"]
-    assert f"**Primary Bottleneck:** {top}" in md
+    assert f"**Primary bottleneck:** {top}" in md
     assert f"{canon_scores[top]}/20" in md
 
 

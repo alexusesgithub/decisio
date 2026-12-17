@@ -27,6 +27,7 @@ from engine.excel_parser import parse_uploaded_file
 from engine.behavior_engine import extract_behavioral_signals
 from engine.scorer import normalize_diagnosis, normalize_action_item
 from engine.simulation_engine import simulate_scenario, SCENARIOS
+from engine.investigation import apply_answers as apply_founder_answers
 
 
 STANDARD_METRICS = [
@@ -98,7 +99,7 @@ def _detect_anomalies(series: List[float], labels: List[str]) -> List[Dict[str, 
 
 # Bump whenever the context's shape changes so cached contexts built by older
 # code are rebuilt instead of rendering with missing fields.
-CONTEXT_SCHEMA_VERSION = 2
+CONTEXT_SCHEMA_VERSION = 4
 
 
 def build_canonical_business_context(company_id: str) -> Dict[str, Any]:
@@ -398,6 +399,12 @@ def build_canonical_business_context(company_id: str) -> Dict[str, Any]:
         has_uploaded_data=has_uploaded_data
     )
 
+    # 7b. Fold in the founder's investigation answers (what the data can't show).
+    investigation = get_investigation(company_id) or {}
+    founder_answers = investigation.get("answers") or []
+    if founder_answers:
+        rctmd_diagnosis = apply_founder_answers(rctmd_diagnosis, founder_answers)
+
     # 8. Dynamic Root Causes (Observed Facts vs Hypotheses)
     root_causes = _generate_dynamic_root_causes(
         company=company,
@@ -447,6 +454,8 @@ def build_canonical_business_context(company_id: str) -> Dict[str, Any]:
 
     # The diagnosis carries the action plan so pages that read the diagnosis
     # (Monday plan, report, export) show the same tailored actions.
+    rctmd_diagnosis["executive_summary"] = _executive_summary(
+        company, rctmd_diagnosis, calculated_kpis, decisions, risk_analysis, has_uploaded_data)
     rctmd_diagnosis["action_plan"] = action_plans
     rctmd_diagnosis["what_not_todo"] = action_plans["what_not_todo"]
 
@@ -520,6 +529,11 @@ def invalidate_company_context(company_id: str):
 # DYNAMIC ENGINE HELPERS
 # ─────────────────────────────────────────────────────────────────────────────
 
+def _price(p: int, r: int, i: int, c: int, e: int) -> Dict[str, int]:
+    """PRICE factors plus the score they produce: Profit + Risk + Immediacy + Confidence - Effort."""
+    return {"P": p, "R": r, "I": i, "C": c, "E": e, "priority_score": p + r + i + c - e}
+
+
 def _generate_dynamic_rctmd(company: dict, available_metrics: dict, calculated_kpis: dict, behavioral_signals: dict, has_uploaded_data: bool) -> dict:
     """Computes dynamic evidence-driven RCTMD dimension scores."""
     scores = {}
@@ -532,19 +546,16 @@ def _generate_dynamic_rctmd(company: dict, available_metrics: dict, calculated_k
     if rev_kpi.get("status") == "AVAILABLE":
         if rev_trend == "decreasing":
             r_p, r_r, r_i, r_c, r_e = 5, 5, 5, 5, 2
-            r_score = r_p + r_r + r_i + r_c - r_e  # 18
             r_diag = f"Revenue is actively declining ({rev_growth}% over recorded periods). Critical bottleneck requiring immediate commercial intervention."
             r_color = "danger"
             r_evidence = [f"Revenue declined {abs(rev_growth):.1f}% across the recorded periods (latest {rev_kpi.get('latest', 0):,.0f} vs period average {rev_kpi.get('avg', 0):,.0f})", "Uploaded time-series confirms sustained negative trajectory"]
         elif rev_trend == "increasing":
             r_p, r_r, r_i, r_c, r_e = 3, 2, 2, 4, 3
-            r_score = r_p + r_r + r_i + r_c - r_e  # 8
             r_diag = f"Revenue shows healthy growth (+{rev_growth}%). Top-line demand is strong."
             r_color = "success"
             r_evidence = [f"Revenue increased by {rev_growth:.1f}% across {len(rev_kpi)} periods"]
         else:
             r_p, r_r, r_i, r_c, r_e = 3, 3, 3, 3, 2
-            r_score = r_p + r_r + r_i + r_c - r_e  # 10
             r_diag = "Revenue is flat/stable. Growth has plateaued."
             r_color = "warning"
             r_evidence = ["Revenue growth is within +/- 5% range"]
@@ -556,13 +567,11 @@ def _generate_dynamic_rctmd(company: dict, available_metrics: dict, calculated_k
         rev_status = str(company.get("revenue_status", "")).lower()
         if "revenue" in stated_prob or "sales" in stated_prob or "falling" in rev_status or "decline" in rev_status:
             r_p, r_r, r_i, r_c, r_e = 4, 4, 4, 3, 3
-            r_score = 12
             r_diag = "Intake survey indicates revenue pressure or decline. Quantitative timeseries unavailable."
             r_color = "danger"
             r_evidence = ["Identified as core bottleneck in intake questionnaire"]
         else:
             r_p, r_r, r_i, r_c, r_e = 3, 2, 2, 2, 3
-            r_score = 6
             r_diag = "Insufficient revenue timeseries uploaded; intake indicates baseline stability."
             r_color = "warning"
             r_evidence = ["No spreadsheet uploaded — qualitative baseline only"]
@@ -570,7 +579,7 @@ def _generate_dynamic_rctmd(company: dict, available_metrics: dict, calculated_k
         r_suff = "INSUFFICIENT DATA"
 
     scores["Revenue"] = {
-        "P": r_p, "R": r_r, "I": r_i, "C": r_c, "E": r_e, "priority_score": r_score,
+        **_price(r_p, r_r, r_i, r_c, r_e),
         "diagnosis": r_diag, "icon": "bi-graph-up", "color": r_color,
         "evidence": r_evidence, "confidence": r_conf, "data_sufficiency": r_suff
     }
@@ -583,19 +592,16 @@ def _generate_dynamic_rctmd(company: dict, available_metrics: dict, calculated_k
     if cost_kpi.get("status") == "AVAILABLE":
         if cost_trend == "increasing":
             c_p, c_r, c_i, c_c, c_e = 5, 5, 4, 4, 2
-            c_score = c_p + c_r + c_i + c_c - c_e  # 16
             c_diag = f"Operating expenses are surging (+{cost_growth}%). Rapid cost escalation is compressing margins."
             c_color = "danger"
             c_evidence = [f"Costs surged by {cost_growth:.1f}% across recorded periods", f"Average cost per period: {cost_kpi.get('avg', 0):,.0f}"]
         elif cost_trend == "decreasing":
             c_p, c_r, c_i, c_c, c_e = 2, 2, 2, 4, 3
-            c_score = 7
             c_diag = f"Costs are declining ({cost_growth}%). Operational spending is well-controlled."
             c_color = "success"
             c_evidence = [f"Expense reduction of {abs(cost_growth):.1f}% observed"]
         else:
             c_p, c_r, c_i, c_c, c_e = 3, 3, 3, 3, 2
-            c_score = 10
             c_diag = "Costs are stable and tracking linearly with operations."
             c_color = "warning"
             c_evidence = ["Cost variance is stable within normal limits"]
@@ -605,13 +611,11 @@ def _generate_dynamic_rctmd(company: dict, available_metrics: dict, calculated_k
         stated_prob = str(company.get("biggest_problem", "")).lower()
         if "cost" in stated_prob or "margin" in stated_prob or "expense" in stated_prob:
             c_p, c_r, c_i, c_c, c_e = 4, 4, 4, 3, 2
-            c_score = 13
             c_diag = "Cost/margin pressure highlighted in founder questionnaire. Quantitative expense logs unavailable."
             c_color = "danger"
             c_evidence = ["Intake questionnaire identified cost management as key friction"]
         else:
             c_p, c_r, c_i, c_c, c_e = 2, 2, 2, 2, 3
-            c_score = 5
             c_diag = "Insufficient expense timeseries uploaded; intake indicates standard cost structure."
             c_color = "warning"
             c_evidence = ["No spreadsheet uploaded — qualitative baseline only"]
@@ -619,7 +623,7 @@ def _generate_dynamic_rctmd(company: dict, available_metrics: dict, calculated_k
         c_suff = "INSUFFICIENT DATA"
 
     scores["Cost"] = {
-        "P": c_p, "R": c_r, "I": c_i, "C": c_c, "E": c_e, "priority_score": c_score,
+        **_price(c_p, c_r, c_i, c_c, c_e),
         "diagnosis": c_diag, "icon": "bi-cash-stack", "color": c_color,
         "evidence": c_evidence, "confidence": c_conf, "data_sufficiency": c_suff
     }
@@ -633,26 +637,26 @@ def _generate_dynamic_rctmd(company: dict, available_metrics: dict, calculated_k
     emp_m = next((m for col, m in available_metrics.items() if m["category"] == "employees"), None)
     if emp_m:
         if emp_m["trend"] == "decreasing":
-            t_score = 14
+            t_f = (4, 4, 4, 4, 2)
             t_diag = f"Productivity/Headcount metric '{emp_m['name']}' shows a downward trend ({emp_m['growth_pct']}%)."
             t_color = "danger"
             t_evidence = [f"Employee metric {emp_m['name']} declined by {abs(emp_m['growth_pct']):.1f}%"]
         else:
-            t_score = 8
+            t_f = (3, 2, 2, 3, 2)
             t_diag = f"Employee metric '{emp_m['name']}' is stable or growing."
             t_color = "success"
             t_evidence = [f"Tracking {emp_m['name']} across {emp_m['count']} periods"]
         t_conf = 85
         t_suff = "SUFFICIENT EVIDENCE"
     elif team_friction:
-        t_score = 12
+        t_f = (4, 3, 4, 3, 2)
         t_diag = f"Team capacity/bandwidth flagged as a bottleneck in company intake (Team Size: {team_size})."
         t_color = "warning"
         t_evidence = ["Identified in intake responses as operational blocker"]
         t_conf = 65
         t_suff = "QUESTIONNAIRE EVIDENCE ONLY"
     else:
-        t_score = 7
+        t_f = (2, 2, 2, 3, 2)
         t_diag = f"Team structure appears aligned for current size ({team_size or 'SME'})."
         t_color = "success"
         t_evidence = ["No explicit operational bandwidth failure signals detected"]
@@ -660,7 +664,7 @@ def _generate_dynamic_rctmd(company: dict, available_metrics: dict, calculated_k
         t_suff = "BASELINE"
 
     scores["Team"] = {
-        "P": 3, "R": 3, "I": 3, "C": 3, "E": 3, "priority_score": t_score,
+        **_price(*t_f),
         "diagnosis": t_diag, "icon": "bi-people", "color": t_color,
         "evidence": t_evidence, "confidence": t_conf, "data_sufficiency": t_suff
     }
@@ -671,21 +675,21 @@ def _generate_dynamic_rctmd(company: dict, available_metrics: dict, calculated_k
     cust_growth = cust_kpi.get("growth_pct")
 
     if cust_kpi.get("status") == "AVAILABLE" and cust_trend == "decreasing":
-        m_score = 16
+        m_f = (5, 5, 4, 4, 2)
         m_diag = f"Customer volume is deteriorating ({cust_growth}%). Churn and client attrition threaten market positioning."
         m_color = "danger"
         m_evidence = [f"Customer volume dropped by {abs(cust_growth):.1f}%", "Direct churn evidence in uploaded dataset"]
         m_conf = 88
         m_suff = "SUFFICIENT EVIDENCE"
     elif "market" in stated_prob or "competition" in stated_prob or "competitor" in stated_prob:
-        m_score = 13
+        m_f = (4, 4, 4, 3, 2)
         m_diag = "Competitive positioning and market pressure cited in founder assessment."
         m_color = "warning"
         m_evidence = ["Founder highlighted market competition in intake"]
         m_conf = 65
         m_suff = "QUESTIONNAIRE EVIDENCE"
     else:
-        m_score = 8
+        m_f = (3, 2, 2, 3, 2)
         m_diag = "Market demand signals are stable based on available data."
         m_color = "success"
         m_evidence = ["No severe client erosion observed"]
@@ -693,7 +697,7 @@ def _generate_dynamic_rctmd(company: dict, available_metrics: dict, calculated_k
         m_suff = "BASELINE"
 
     scores["Market"] = {
-        "P": 3, "R": 3, "I": 3, "C": 3, "E": 2, "priority_score": m_score,
+        **_price(*m_f),
         "diagnosis": m_diag, "icon": "bi-globe", "color": m_color,
         "evidence": m_evidence, "confidence": m_conf, "data_sufficiency": m_suff
     }
@@ -701,14 +705,14 @@ def _generate_dynamic_rctmd(company: dict, available_metrics: dict, calculated_k
     # 5. Decision Clarity Dimension
     dec_block = company.get("decision_needed", "")
     if dec_block or not has_uploaded_data:
-        d_score = 14 if dec_block else 11
+        d_f = (4, 4, 4, 4, 2) if dec_block else (3, 3, 4, 3, 2)
         d_diag = f"Strategic decision block noted: '{dec_block or 'Balancing resource allocation'}'. Founder requires execution clarity."
         d_color = "danger" if dec_block else "warning"
         d_evidence = [f"Decision pending: {dec_block}" if dec_block else "Missing historical financial trends increases decision uncertainty"]
         d_conf = 80
         d_suff = "QUALITATIVE EVIDENCE"
     else:
-        d_score = 9
+        d_f = (3, 2, 3, 3, 2)
         d_diag = "Operating clarity supported by empirical multi-period data."
         d_color = "success"
         d_evidence = ["Quantitative data provides baseline decision foundation"]
@@ -716,7 +720,7 @@ def _generate_dynamic_rctmd(company: dict, available_metrics: dict, calculated_k
         d_suff = "SUFFICIENT EVIDENCE"
 
     scores["Decision"] = {
-        "P": 4, "R": 3, "I": 4, "C": 4, "E": 2, "priority_score": d_score,
+        **_price(*d_f),
         "diagnosis": d_diag, "icon": "bi-lightning-charge", "color": d_color,
         "evidence": d_evidence, "confidence": d_conf, "data_sufficiency": d_suff
     }
@@ -1033,6 +1037,42 @@ def _generate_dynamic_decision(company: dict, rctmd: dict, root_causes: list, ca
             "expected_timeline": "30–90 Days"
         }
     }
+
+
+def _executive_summary(company, rctmd, kpis, decisions, risk_analysis, has_data) -> str:
+    """Three or four plain sentences a founder can read aloud: what, how bad, why, what to do."""
+    name = company.get("company_name") or "The company"
+    top = rctmd.get("top_area", "Revenue")
+    top_score = (rctmd.get("scores") or {}).get(top, {})
+    conf = rctmd.get("confidence", 0)
+    conf = conf.get("score", 0) if isinstance(conf, dict) else conf
+
+    parts = [f"{name}'s primary bottleneck is {top} (PRICE priority {top_score.get('priority_score', 0)}/20, "
+             f"{conf}% confidence). {top_score.get('diagnosis', '')}".strip()]
+
+    facts = []
+    rev, cost, cust = kpis.get("revenue", {}), kpis.get("cost", {}), kpis.get("customers", {})
+    if rev.get("growth_pct") is not None:
+        facts.append(f"revenue is {rev['growth_pct']:+.1f}%")
+    if cost.get("growth_pct") is not None:
+        facts.append(f"costs are {cost['growth_pct']:+.1f}%")
+    if cust.get("growth_pct") is not None:
+        facts.append(f"customers are {cust['growth_pct']:+.1f}%")
+    if facts and has_data:
+        parts.append("Across the recorded periods " + ", ".join(facts) + ".")
+    elif not has_data:
+        parts.append("No time-series data has been uploaded, so this reading rests on the questionnaire. "
+                     "Upload financials to raise confidence.")
+
+    risks = (risk_analysis or {}).get("risks") or []
+    if risks:
+        parts.append(f"The largest risk is {risks[0].get('category', '').lower()}.")
+    if decisions.get("title"):
+        parts.append(f"Recommended decision: {decisions['title']}.")
+    answered = rctmd.get("founder_answers_applied", 0)
+    if answered:
+        parts.append(f"This reflects {answered} founder answer{'s' if answered != 1 else ''} from the investigation.")
+    return " ".join(p for p in parts if p)
 
 
 def _generate_dynamic_action_plans(top_area: str, rctmd: dict, root_causes: list, calculated_kpis: dict) -> dict:
